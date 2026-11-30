@@ -10,7 +10,27 @@ const display = Alegreya({ subsets: ["latin"], weight: ["600", "700"] });
 
 const MAX_ACTIVE_QUESTS = 5;
 
-type Visitor = { name: string } | null;
+type Visitor = { meta: Record<string, unknown> } | null;
+
+// Show the player's name, never the email. Looks at the player record first,
+// then at the name saved on the account at signup.
+function pickName(player: unknown, meta: Record<string, unknown>) {
+  const p = (player ?? {}) as Record<string, unknown>;
+  const candidates = [
+    p.name,
+    p.username,
+    p.playerName,
+    p.displayName,
+    meta.username,
+    meta.name,
+    meta.full_name,
+    meta.display_name,
+  ];
+  const found = candidates.find(
+    (value): value is string => typeof value === "string" && value.trim() !== ""
+  );
+  return found ? found.trim() : "adventurer";
+}
 
 export default function HomePage() {
   const { player, activeQuests, loading } = useGame();
@@ -21,18 +41,21 @@ export default function HomePage() {
   useEffect(() => {
     let active = true;
 
-    function fromSession(email?: string | null, signedIn?: boolean): Visitor {
-      return signedIn ? { name: email?.split("@")[0] || "adventurer" } : null;
+    function fromSession(
+      meta?: Record<string, unknown> | null,
+      signedIn?: boolean
+    ): Visitor {
+      return signedIn ? { meta: meta ?? {} } : null;
     }
 
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setVisitor(fromSession(data.session?.user.email, !!data.session));
+      setVisitor(fromSession(data.session?.user.user_metadata, !!data.session));
       setChecking(false);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setVisitor(fromSession(session?.user.email, !!session));
+      setVisitor(fromSession(session?.user.user_metadata, !!session));
       setChecking(false);
     });
 
@@ -50,7 +73,7 @@ export default function HomePage() {
   if (visitor) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center text-center text-[#17212b]">
-        <p className="text-[#5b6770]">Welcome back, {visitor.name}</p>
+        <p className="text-[#5b6770]">Welcome back, {pickName(player, visitor.meta)}</p>
 
         <h1 className={`${display.className} mt-2 text-5xl font-bold`}>
           Your adventure continues

@@ -21,6 +21,7 @@
   --color-gold: var(--gold);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-alegreya), Georgia, serif;
 }
 
 /* The app is designed light-only, so keep browsers from forcing dark colors. */
@@ -69,5 +70,40 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .icon-spin:hover {
     animation: none;
+  }
+}
+
+
+/* Shared building blocks, so every page can use the same look. */
+@layer components {
+  .page-title {
+    @apply font-display text-5xl font-bold text-ink;
+  }
+  .section-title {
+    @apply font-display text-3xl font-bold text-ink;
+  }
+
+  /* White panel with a thin border (stats, lists, forms). */
+  .panel {
+    @apply rounded-lg border border-line bg-white p-5 text-ink;
+  }
+  /* Dark ink panel with a gold edge (the "feature" block on a page). */
+  .panel-ink {
+    @apply rounded-lg border-l-4 border-gold bg-ink p-6 text-[#eef0ec];
+  }
+
+  .btn-ink {
+    @apply rounded-md bg-ink px-5 py-3 font-semibold text-white transition hover:bg-[#2a3846] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-gold {
+    @apply rounded-md bg-gold px-5 py-3 font-semibold text-ink transition hover:bg-[#d9a43a] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-outline {
+    @apply rounded-md border border-[#c3c9c4] bg-white px-5 py-3 font-semibold text-ink transition hover:bg-[#eef0ec] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  /* Text inputs. */
+  .field {
+    @apply w-full rounded-md border border-[#c3c9c4] bg-white px-4 py-3 text-ink placeholder:text-[#8a949b] focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25 disabled:bg-[#eef0ec];
   }
 }

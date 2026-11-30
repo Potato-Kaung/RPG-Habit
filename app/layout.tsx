@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Alegreya } from "next/font/google";
 import { GameProvider } from "./context/GameContext";
 import Navbar from "./components/Navbar";
 import "./globals.css";
@@ -12,6 +12,12 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+const alegreya = Alegreya({
+  variable: "--font-alegreya",
+  subsets: ["latin"],
+  weight: ["600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -27,7 +33,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       {/* No bg-* class here: the background comes from globals.css. */}
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} ${alegreya.variable} antialiased`}
+      >
         <GameProvider>
           <Navbar />
           <main className="mx-auto max-w-6xl p-6">{children}</main>
