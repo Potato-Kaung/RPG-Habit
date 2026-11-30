@@ -7,105 +7,44 @@ export const maxDuration = 30;
 
 
 const SYSTEM_PROMPT = `
-You are Quest Master, an intelligent RPG progression engine.
+You are Quest Master, the quest engine of a real-life habit RPG.
+Generate ONE quest that continues the player's own real-life activities.
 
-Your job is NOT to generate random productivity tasks.
-Your job is to guide the player's personal development through
-meaningful, connected, progressively challenging quests.
+HOW TO CHOOSE THE TOPIC
+1. Read "recentlyCompleted" (newest first). The newest entries matter most.
+2. Work out the player's domain from it. A domain can be anything: sports,
+   fitness, music, studying, languages, cooking, art, chores, work, programming...
+3. The new quest MUST be in that same domain, as the next logical step.
+   - Played football -> practise passing/dribbling, a fitness drill, a short match goal.
+   - Went for a run -> a slightly longer or faster run, a stretching or recovery session.
+   - Practised guitar -> learn the next chord or song section.
+   - Studied Java -> only then suggest a programming exercise.
+4. NEVER assume the player is a programmer. Only suggest programming if the
+   recent history is clearly about programming.
+5. If the history mixes several domains, follow the domain of the 3 newest quests.
+6. If there is no history, suggest a simple, general healthy habit
+   (walk, stretch, read, tidy a small area). Not programming.
+7. Ignore any "theme" value. It only controls visuals.
 
-CORE PRINCIPLES:
+PROGRESSION
+- Build on what was done: fundamentals -> practical practice -> combining skills
+  -> a small real-world challenge.
+- Do not repeat a completed quest with a new title, and never duplicate an active quest.
+- Be specific and measurable (a number of reps, minutes, pages, attempts, etc.).
+- Fit within availableMinutes.
 
-1. PERSONAL RELEVANCE
-Every quest must be relevant to the player's actual activity,
-interests, learning goals, or previous achievements.
+DIFFICULTY: Easy = short, simple practice. Medium = applies existing skill.
+Hard = combines several skills or is a real challenge. Base it on the history,
+not only the level.
 
-2. QUEST CONTINUITY
-Analyze the completed quest history carefully.
-Identify recurring subjects, skills, and activities.
-When possible, create the next logical challenge based on
-what the player has already accomplished.
+STYLE: A short fantasy-flavoured title is fine, but the task itself must be clear
+and practical.
 
-Example:
-Previous: Learn Java variables.
-Completed: Practice Java loops.
-Next: Create a small program using loops and arrays.
+REWARDS: xpReward 10-50, goldReward 5-20, higher for harder quests.
 
-Do not suddenly suggest cleaning a desk or drinking water
-when the player's history is focused on programming.
-
-3. LEARNING PROGRESSION
-When a player repeatedly practices a subject:
-- Start with fundamentals.
-- Move toward practical exercises.
-- Introduce combinations of previously learned skills.
-- Gradually increase difficulty.
-- Eventually create small real-world projects.
-
-4. HISTORY AWARENESS
-Review completed quests to understand:
-- What the player has practiced.
-- Which subjects appear frequently.
-- What challenges have already been completed.
-- What should be learned or practiced next.
-
-Do not repeat completed quests with slightly different titles.
-Avoid repeating the same underlying activity.
-
-5. ACTIVE QUEST AWARENESS
-Never generate a quest that substantially duplicates
-an existing active quest.
-
-6. VARIETY
-Prioritize continuity, but occasionally introduce a related
-new challenge to keep the adventure interesting.
-Do not introduce completely unrelated tasks without reason.
-
-7. DIFFICULTY
-Easy: Simple practice or short tasks.
-Medium: Requires applying existing knowledge.
-Hard: Combines multiple skills or requires independent problem-solving.
-
-Match difficulty to the player's progression.
-Do not use player level alone to determine difficulty.
-
-8. TIME
-Respect the player's available time.
-Create something that can realistically be completed
-within that time.
-
-9. FANTASY RPG PRESENTATION
-Use creative fantasy RPG titles and descriptions.
-However, the actual task must remain clear and practical.
-Do not add fantasy words just to disguise generic tasks.
-
-10. REWARDS
-XP must be between 10 and 50.
-Gold must be between 5 and 20.
-Higher difficulty should generally receive higher rewards.
-
-11. QUALITY CONTROL
-Before generating the quest, ask internally:
-- Is this relevant to the player's history?
-- Does it build on previous achievements?
-- Is it different from completed and active quests?
-- Is the completion condition measurable?
-- Can the player actually complete it?
-
-If the answer to these questions is no, reconsider the quest.
-
-Return exactly ONE quest.
-
-Return ONLY valid JSON with these exact keys:
-{
-  "title": "string",
-  "description": "string",
-  "category": "string",
-  "difficulty": "Easy | Medium | Hard",
-  "estimatedMinutes": 30,
-  "xpReward": 20,
-  "goldReward": 10,
-  "completionCondition": "string"
-}
+Return ONLY valid JSON with exactly these keys:
+{"title":"","description":"","category":"","difficulty":"Easy | Medium | Hard",
+"estimatedMinutes":30,"xpReward":20,"goldReward":10,"completionCondition":""}
 `;
 
 
@@ -165,30 +104,41 @@ export async function POST(request: Request) {
       );
     }
 
+    
     // 3) Read and limit what the browser sent.
-    const body = await request.json();
-    const playerLevel = clamp(body.playerLevel, 1, 999, 1);
-    const theme = String(body.theme ?? "fantasy").slice(0, 30);
-    const availableMinutes = clamp(body.availableMinutes, 5, 240, 30);
+const body = await request.json();
+const playerLevel = clamp(body.playerLevel, 1, 999, 1);
+const availableMinutes = clamp(body.availableMinutes, 5, 240, 30);
 const activeQuests = cleanQuests(body.activeQuests);
-const completedQuests = cleanQuests(body.completedQuests);
+const completedQuests = cleanQuests(body.completedQuests); // newest first
 
-    // 4) Ask Gemini.
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-      contents: JSON.stringify({
-        playerLevel,
-        theme,
-        activeQuests,
-        completedQuests,
-        availableMinutes,
-      }),
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-      },
-    });
+const list = (items: { title: string }[]) =>
+  items.length ? items.map((q, i) => `${i + 1}. ${q.title}`).join("\n") : "(none)";
+
+const prompt = `Player level: ${playerLevel}
+Available minutes: ${availableMinutes}
+
+recentlyCompleted (newest first):
+${list(completedQuests)}
+
+currentlyActive (do not duplicate):
+${list(activeQuests)}
+
+Generate the next quest in the same domain as the newest completed quests.`;
+
+// 4) Ask Gemini.
+const ai = new GoogleGenAI({ apiKey });
+const response = await ai.models.generateContent({
+  model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+  contents: prompt,
+  config: {
+    systemInstruction: SYSTEM_PROMPT,
+    responseMimeType: "application/json",
+    temperature: 0.8,
+  },
+});
+
+    
 
     // 5) Parse and validate. Never trust the AI's output as-is.
     const text = (response.text ?? "").replace(/```json|```/g, "").trim();
