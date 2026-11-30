@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { GameProvider } from "./context/GameContext";
@@ -27,14 +26,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-100`}
-      >
+      {/* No bg-* class here: the background comes from globals.css. */}
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <GameProvider>
           <Navbar />
-          <main className="mx-auto max-w-6xl p-6">
-            {children}
-          </main>
+          <main className="mx-auto max-w-6xl p-6">{children}</main>
         </GameProvider>
       </body>
     </html>
