@@ -1,27 +1,61 @@
-
 "use client";
 
-import { useState } from "react";
-import { Castle, Check, Sparkles, Shield } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
+import { LogOut, Info } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { useGame } from "../context/GameContext";
 
+// Change this if your login page is at a different path.
+const LOGIN_PATH = "/login";
+
 export default function SettingsPage() {
-  const { theme, updateTheme } = useGame();
-  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  const { player, completedQuests } = useGame();
+
+  const [user, setUser] = useState<User | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [signingOut, setSigningOut] = useState<"" | "this" | "all">("");
   const [message, setMessage] = useState("");
 
-  async function handleThemeSelection() {
-    setSaving(true);
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      setUser(data.user);
+      setLoadingUser(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const email = user?.email ?? "";
+  const name = email.split("@")[0] || "Adventurer";
+  const joined = user?.created_at
+    ? new Date(user.created_at).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "-";
+
+  async function logOut(scope: "local" | "global") {
+    setSigningOut(scope === "local" ? "this" : "all");
     setMessage("");
 
-    try {
-      await updateTheme("fantasy");
-      setMessage("Your adventure theme has been saved!");
-    } catch {
-      setMessage("Something went wrong. Please try again.");
-    } finally {
-      setSaving(false);
+    const { error } = await supabase.auth.signOut({ scope });
+
+    if (error) {
+      setMessage("Could not log out. Please try again.");
+      setSigningOut("");
+      return;
     }
+
+    router.replace(LOGIN_PATH);
   }
 
   return (
@@ -29,109 +63,96 @@ export default function SettingsPage() {
       {/* Header */}
       <div className="rounded-xl bg-slate-900 p-6 text-white shadow-lg">
         <h1 className="text-4xl font-bold">⚙️ Settings</h1>
-        <p className="mt-2 text-gray-300">
-          Customize your QuestForge adventure.
-        </p>
+        <p className="mt-2 text-gray-300">Manage your account.</p>
       </div>
 
-      {/* Adventure Theme */}
-      <section className="rounded-xl bg-white p-6 shadow-lg">
-        <div className="mb-5 flex items-center gap-3">
-          <Castle className="text-amber-600" size={28} />
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Adventure Theme
-            </h2>
-            <p className="text-sm text-gray-500">
-              Choose the world of your adventure.
-            </p>
+      {/* Account */}
+      <section className="rounded-xl bg-white p-6 shadow">
+        <div className="flex items-center gap-4">
+          <div
+            aria-hidden="true"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-slate-900 text-2xl font-bold text-white"
+          >
+            {name.charAt(0).toUpperCase()}
+          </div>
+
+          <div className="min-w-0">
+            {loadingUser ? (
+              <p className="text-gray-500">Loading your account...</p>
+            ) : (
+              <>
+                <h2 className="truncate text-2xl font-bold text-slate-900">
+                  {name}
+                </h2>
+                <p className="truncate text-gray-500">{email}</p>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="relative overflow-hidden rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-950 via-slate-900 to-slate-800 p-6 text-white shadow-md">
-          <div className="absolute right-4 top-4 text-5xl opacity-20">
-            🏰
+        <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-lg bg-gray-50 p-4">
+            <dt className="text-sm text-gray-500">Level</dt>
+            <dd className="text-xl font-bold text-slate-900">
+              {player.level}
+            </dd>
           </div>
-
-          <div className="relative">
-            <div className="mb-3 flex items-center gap-2">
-              <Sparkles className="text-amber-300" />
-              <span className="text-sm font-semibold uppercase tracking-widest text-amber-300">
-                Your selected world
-              </span>
-            </div>
-
-            <h3 className="text-3xl font-bold">
-              Fantasy Kingdom
-            </h3>
-
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-gray-300">
-              Enter a medieval world of legendary heroes, ancient
-              magic, powerful kingdoms, and mysterious adventures.
-            </p>
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              {["Knights", "Magic", "Guilds", "Ancient Quests"].map(
-                (item) => (
-                  <span
-                    key={item}
-                    className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs text-amber-200"
-                  >
-                    {item}
-                  </span>
-                )
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleThemeSelection}
-              disabled={saving || theme === "fantasy"}
-              className="mt-6 flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              <Check size={18} />
-              {saving
-                ? "Saving..."
-                : theme === "fantasy"
-                  ? "Currently Selected"
-                  : "Select Fantasy Kingdom"}
-            </button>
+          <div className="rounded-lg bg-gray-50 p-4">
+            <dt className="text-sm text-gray-500">Quests completed</dt>
+            <dd className="text-xl font-bold text-slate-900">
+              {completedQuests.length}
+            </dd>
           </div>
+          <div className="rounded-lg bg-gray-50 p-4">
+            <dt className="text-sm text-gray-500">Member since</dt>
+            <dd className="text-xl font-bold text-slate-900">{joined}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Sign out */}
+      <section className="rounded-xl bg-white p-6 shadow">
+        <div className="mb-4 flex items-center gap-3">
+          <LogOut className="text-slate-700" size={24} />
+          <h2 className="text-xl font-bold text-slate-900">Sign out</h2>
+        </div>
+
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => logOut("local")}
+            disabled={signingOut !== ""}
+            className="w-full rounded-lg bg-red-600 px-5 py-3 font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {signingOut === "this" ? "Logging out..." : "Log out"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => logOut("global")}
+            disabled={signingOut !== ""}
+            className="w-full rounded-lg border border-red-300 px-5 py-3 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {signingOut === "all"
+              ? "Logging out everywhere..."
+              : "Log out on all devices"}
+          </button>
         </div>
 
         {message && (
-          <p className="mt-4 text-sm text-green-600" role="status">
+          <p role="status" className="mt-3 text-sm text-red-600">
             {message}
           </p>
         )}
       </section>
 
-      {/* Future Settings */}
-      <section className="rounded-xl bg-white p-6 shadow-lg">
-        <div className="mb-3 flex items-center gap-3">
-          <Shield className="text-blue-600" size={26} />
-          <h2 className="text-xl font-bold text-slate-900">
-            More Settings
-          </h2>
-        </div>
-
-        <div className="space-y-3">
-          <div className="rounded-lg bg-gray-50 p-4">
-            <p className="font-semibold text-slate-800">
-              🎯 Quest Difficulty
-            </p>
-            <p className="text-sm text-gray-500">
-              Personalized difficulty settings coming soon.
-            </p>
-          </div>
-
-          <div className="rounded-lg bg-gray-50 p-4">
-            <p className="font-semibold text-slate-800">
-              🤖 AI Quest Master
-            </p>
-            <p className="text-sm text-gray-500">
-              AI preferences and personalized challenges coming soon.
-            </p>
+      {/* About */}
+      <section className="rounded-xl bg-white p-6 shadow">
+        <div className="flex items-center gap-3">
+          <Info className="text-slate-700" size={24} />
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">About</h2>
+            <p className="text-sm text-gray-500">QuestForge · Version 0.1.0</p>
           </div>
         </div>
       </section>

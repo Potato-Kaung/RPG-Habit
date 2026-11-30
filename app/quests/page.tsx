@@ -1,11 +1,24 @@
-
 "use client";
 
 import { supabase } from "@/lib/supabase";
 import { useState } from "react";
 import { useGame } from "../context/GameContext";
+import {
+  QuestTimer,
+  saveQuestTimer,
+  clearQuestTimer,
+} from "../components/QuestTimer";
 
 const MAX_ACTIVE_QUESTS = 5;
+
+// The countdown is a surprise: anywhere from half to one-and-a-half times
+// the AI's estimate (never under 5 minutes). It is rolled when you accept.
+function rollTimerMinutes(estimate: number) {
+  const base = Math.max(10, Math.round(estimate) || 30);
+  const min = Math.max(5, Math.round(base * 0.5));
+  const max = Math.round(base * 1.5);
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
 
 interface AIQuest {
   title: string;
@@ -26,7 +39,6 @@ interface APIResponse {
 export default function QuestsPage() {
   const {
     player,
-    theme,
     activeQuests,
     completedQuests,
     toggleQuest,
@@ -57,6 +69,8 @@ export default function QuestsPage() {
       return;
     }
 
+    // A manual quest never has a timer, so drop any old one with this title.
+    clearQuestTimer(title.trim());
     await addQuest(title.trim());
     setTitle("");
   }
@@ -84,7 +98,7 @@ export default function QuestsPage() {
         throw new Error("Please log in first.");
       }
 
-      // Send the most recent completed quests.
+      // Send the most recent completed quests, newest first.
       const recentCompleted = completedQuests
         .slice(-20)
         .reverse()
@@ -108,7 +122,6 @@ export default function QuestsPage() {
         },
         body: JSON.stringify({
           playerLevel: player.level,
-          theme,
           activeQuests: currentActive,
           completedQuests: recentCompleted,
           availableMinutes: 30,
@@ -195,6 +208,12 @@ export default function QuestsPage() {
         suggestion.title,
         suggestion.xpReward,
         suggestion.goldReward
+      );
+
+      // Start a live countdown with a random length.
+      saveQuestTimer(
+        suggestion.title,
+        rollTimerMinutes(suggestion.estimatedMinutes)
       );
 
       setSuggestion(null);
@@ -368,7 +387,7 @@ export default function QuestsPage() {
                 </span>
 
                 <span className="rounded-full bg-amber-500/20 px-3 py-1 text-sm text-amber-200">
-                  ⏱ {suggestion.estimatedMinutes} min
+                  ⏱ Random timer
                 </span>
 
                 <span className="rounded-full bg-green-500/20 px-3 py-1 text-sm text-green-200">
@@ -454,18 +473,24 @@ export default function QuestsPage() {
             {activeQuests.map((quest) => (
               <li
                 key={quest.id}
-                className="flex items-center gap-3 border-b px-3 py-4 last:border-b-0"
+                className="flex items-start gap-3 border-b px-3 py-4 last:border-b-0"
               >
                 <button
                   type="button"
-                  onClick={() => void toggleQuest(quest.id)}
+                  onClick={() => {
+                    clearQuestTimer(quest.title);
+                    void toggleQuest(quest.id);
+                  }}
                   aria-label={`Complete ${quest.title}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 hover:border-green-500 hover:bg-green-50"
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 hover:border-green-500 hover:bg-green-50"
                 />
 
-                <span className="min-w-0 flex-1 text-lg text-gray-900">
-                  {quest.title}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="text-lg text-gray-900">
+                    {quest.title}
+                  </span>
+                  <QuestTimer title={quest.title} />
+                </div>
 
                 <span className="shrink-0 text-sm font-semibold text-blue-600">
                   +{quest.xpReward} XP
