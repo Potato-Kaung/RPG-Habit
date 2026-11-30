@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { useState } from "react";
+import { Alegreya } from "next/font/google";
 import { useGame } from "../context/GameContext";
 import {
   QuestTimer,
@@ -10,6 +11,8 @@ import {
 } from "../components/QuestTimer";
 
 const MAX_ACTIVE_QUESTS = 5;
+
+const display = Alegreya({ subsets: ["latin"], weight: ["600", "700"] });
 
 // The countdown is a surprise: anywhere from half to one-and-a-half times
 // the AI's estimate (never under 5 minutes). It is rolled when you accept.
@@ -233,348 +236,300 @@ export default function QuestsPage() {
   }
 
   if (loading) {
-    return (
-      <div className="p-6 text-gray-500">
-        Loading your quests...
-      </div>
-    );
+    return <div className="p-6 text-[#5b6770]">Loading your quests...</div>;
   }
 
+  const xpPercent = Math.min(100, Math.max(0, player.xp));
+
   return (
-    <div className="space-y-6">
-
+    <div className="space-y-8 text-[#17212b]">
       {/* Header */}
-      <div className="rounded-xl bg-slate-900 p-6 text-white shadow-lg">
-        <h1 className="text-4xl font-bold">📜 Quests</h1>
-        <p className="mt-2 text-gray-300">
-          Complete challenges, earn rewards, and continue your adventure.
+      <header className="border-b border-[#d8dcd7] pb-6">
+        <h1 className={`${display.className} text-5xl font-bold`}>Quests</h1>
+        <p className="mt-2 max-w-md text-[#5b6770]">
+          Take a quest, beat the clock, collect the reward.
         </p>
-      </div>
+      </header>
 
-      {/* Player XP */}
-      <div className="rounded-xl bg-white p-6 shadow">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-lg font-bold">
-            Level {player.level}
-          </span>
-          <span className="text-gray-500">
-            {player.xp}/100 XP
-          </span>
-        </div>
-
-        <div className="h-4 w-full overflow-hidden rounded-full bg-gray-300">
+      {/* Progress and slots */}
+      <section className="grid gap-6 rounded-lg border border-[#d8dcd7] bg-white p-5 sm:grid-cols-2">
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span className={`${display.className} text-2xl font-bold`}>
+              Level {player.level}
+            </span>
+            <span className="text-sm text-[#5b6770]">{player.xp} / 100 XP</span>
+          </div>
           <div
-            className="h-4 rounded-full bg-blue-500 transition-all duration-500"
-            style={{
-              width: `${Math.min(100, Math.max(0, player.xp))}%`,
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Active Quest Count */}
-      <div className="rounded-xl bg-white p-6 shadow">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">
-            ⚔️ Active Quests
-          </h2>
-
-          <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-700">
-            {activeQuests.length}/{MAX_ACTIVE_QUESTS}
-          </span>
-        </div>
-
-        <div className="mb-3 flex gap-2">
-          {Array.from({ length: MAX_ACTIVE_QUESTS }).map((_, index) => (
+            className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#e4e7e3]"
+            role="progressbar"
+            aria-valuenow={xpPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="XP progress"
+          >
             <div
-              key={index}
-              className={`h-2 flex-1 rounded-full ${
-                index < activeQuests.length
-                  ? "bg-blue-500"
-                  : "bg-gray-200"
-              }`}
+              className="h-full rounded-full bg-[#1f6f6b] transition-[width] duration-500"
+              style={{ width: `${xpPercent}%` }}
             />
-          ))}
-        </div>
-
-        <p className="text-sm text-gray-500">
-          {slotsRemaining > 0
-            ? `${slotsRemaining} quest slot${slotsRemaining === 1 ? "" : "s"} available.`
-            : "All quest slots are full. Complete a quest to make room!"}
-        </p>
-      </div>
-
-      {/* AI Quest Master */}
-      <div className="overflow-hidden rounded-xl border border-purple-200 bg-gradient-to-br from-slate-950 via-slate-900 to-purple-950 text-white shadow-xl">
-
-        <div className="border-b border-white/10 p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/20 text-3xl">
-              🧙
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-bold">
-                AI Quest Master
-              </h2>
-              <p className="text-sm text-purple-200">
-                Your personal adventure guide
-              </p>
-            </div>
           </div>
-
-          <p className="mt-4 text-sm leading-6 text-slate-300">
-            Your Quest Master analyzes your completed adventures,
-            current missions, and player level to suggest your next challenge.
-          </p>
         </div>
 
-        <div className="p-6">
-
-          {!suggestion && (
-            <button
-              type="button"
-              onClick={generateAIQuest}
-              disabled={
-                generating ||
-                accepting ||
-                slotsRemaining === 0
-              }
-              className="w-full rounded-lg bg-purple-600 px-5 py-3 font-bold text-white transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {generating
-                ? "✨ Consulting the Quest Master..."
-                : "✨ Generate an AI Quest"}
-            </button>
-          )}
-
-          {generating && (
-            <div className="mt-4 animate-pulse rounded-lg bg-white/5 p-5 text-center text-purple-200">
-              The wizard is analyzing your previous adventures...
-            </div>
-          )}
-
-          {aiError && (
-            <div className="mt-4 rounded-lg border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
-              {aiError}
-            </div>
-          )}
-
-          {suggestion && (
-            <div className="mt-2 rounded-xl border border-purple-300/30 bg-white/10 p-5">
-
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-purple-500/20 px-3 py-1 text-xs font-bold text-purple-200">
-                  ✨ AI GENERATED QUEST
-                </span>
-
-                <span className="text-xs text-purple-200">
-                  {suggestion.category}
-                </span>
-              </div>
-
-              <h3 className="text-2xl font-bold text-white">
-                {suggestion.title}
-              </h3>
-
-              <p className="mt-3 leading-6 text-slate-300">
-                {suggestion.description}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <span className="rounded-full bg-blue-500/20 px-3 py-1 text-sm text-blue-200">
-                  {suggestion.difficulty}
-                </span>
-
-                <span className="rounded-full bg-amber-500/20 px-3 py-1 text-sm text-amber-200">
-                  ⏱ Random timer
-                </span>
-
-                <span className="rounded-full bg-green-500/20 px-3 py-1 text-sm text-green-200">
-                  +{suggestion.xpReward} XP
-                </span>
-
-                <span className="rounded-full bg-yellow-500/20 px-3 py-1 text-sm text-yellow-200">
-                  +{suggestion.goldReward} Gold
-                </span>
-              </div>
-
-              <div className="mt-4 rounded-lg bg-black/20 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-purple-200">
-                  Completion Condition
-                </p>
-
-                <p className="mt-2 text-sm text-slate-200">
-                  {suggestion.completionCondition}
-                </p>
-              </div>
-
-              <div className="mt-5 flex gap-3">
-                <button
-                  type="button"
-                  onClick={acceptAIQuest}
-                  disabled={
-                    accepting ||
-                    activeQuests.length >= MAX_ACTIVE_QUESTS
-                  }
-                  className="flex-1 rounded-lg bg-green-600 px-4 py-3 font-bold text-white transition hover:bg-green-500 disabled:opacity-50"
-                >
-                  {accepting ? "Accepting..." : "✓ Accept Quest"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={rejectAIQuest}
-                  disabled={accepting}
-                  className="flex-1 rounded-lg bg-red-600/80 px-4 py-3 font-bold text-white transition hover:bg-red-500 disabled:opacity-50"
-                >
-                  ✕ Reject
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Add Custom Quest */}
-      <form onSubmit={handleAdd} className="flex gap-3">
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Create a new quest..."
-          disabled={slotsRemaining === 0}
-          className="min-w-0 flex-1 rounded-lg border bg-white px-4 py-3 text-lg disabled:bg-gray-100"
-        />
-
-        <button
-          type="submit"
-          disabled={!title.trim() || slotsRemaining === 0}
-          className="rounded-lg bg-slate-900 px-6 py-3 text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          + Add
-        </button>
-      </form>
-
-      {/* Active Quest List */}
-      <div className="rounded-xl bg-white p-4 shadow">
-        {activeQuests.length === 0 ? (
-          <div className="p-6 text-center">
-            <p className="text-3xl">🗺️</p>
-            <h3 className="mt-2 text-lg font-bold text-slate-800">
-              No Active Quests
-            </h3>
-            <p className="mt-1 text-gray-500">
-              Your next adventure is waiting!
-            </p>
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span className={`${display.className} text-2xl font-bold`}>
+              Quest slots
+            </span>
+            <span className="text-sm text-[#5b6770]">
+              {activeQuests.length} of {MAX_ACTIVE_QUESTS} used
+            </span>
           </div>
-        ) : (
-          <ul>
-            {activeQuests.map((quest) => (
-              <li
-                key={quest.id}
-                className="flex items-start gap-3 border-b px-3 py-4 last:border-b-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearQuestTimer(quest.title);
-                    void toggleQuest(quest.id);
-                  }}
-                  aria-label={`Complete ${quest.title}`}
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 hover:border-green-500 hover:bg-green-50"
-                />
-
-                <div className="min-w-0 flex-1">
-                  <span className="text-lg text-gray-900">
-                    {quest.title}
-                  </span>
-                  <QuestTimer title={quest.title} />
-                </div>
-
-                <span className="shrink-0 text-sm font-semibold text-blue-600">
-                  +{quest.xpReward} XP
-                </span>
-              </li>
+          <div className="mt-3 flex gap-2">
+            {Array.from({ length: MAX_ACTIVE_QUESTS }).map((_, index) => (
+              <div
+                key={index}
+                className={`h-1.5 flex-1 rounded-sm ${
+                  index < activeQuests.length ? "bg-[#c8932b]" : "bg-[#e4e7e3]"
+                }`}
+              />
             ))}
-          </ul>
+          </div>
+          {slotsRemaining === 0 && (
+            <p className="mt-2 text-sm text-[#5b6770]">
+              All slots are full. Finish a quest to free one.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Quest Master */}
+      <section className="rounded-lg border-l-4 border-[#c8932b] bg-[#17212b] p-6 text-[#eef0ec]">
+        <h2 className={`${display.className} text-3xl font-bold`}>
+          Quest Master
+        </h2>
+        <p className="mt-2 max-w-lg text-[#b9c1c7]">
+          Reads what you have finished lately and hands you the next
+          challenge in the same line of work.
+        </p>
+
+        {!suggestion && (
+          <button
+            type="button"
+            onClick={generateAIQuest}
+            disabled={generating || accepting || slotsRemaining === 0}
+            className="mt-5 rounded-md bg-[#c8932b] px-5 py-3 font-semibold text-[#17212b] transition hover:bg-[#d9a43a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4b155] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {generating ? "Reading your history..." : "Ask for a quest"}
+          </button>
         )}
-      </div>
 
-      {/* Quest History */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        {aiError && (
+          <p className="mt-4 border-l-2 border-[#f2a09a] pl-3 text-sm text-[#f2a09a]">
+            {aiError}
+          </p>
+        )}
 
+        {suggestion && (
+          <div className="mt-6 border-t border-white/15 pt-6">
+            <p className="text-sm text-[#e4b155]">{suggestion.category}</p>
+            <h3 className={`${display.className} mt-1 text-3xl font-bold`}>
+              {suggestion.title}
+            </h3>
+            <p className="mt-3 max-w-xl leading-7 text-[#d5dade]">
+              {suggestion.description}
+            </p>
+
+            <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+              <div>
+                <dt className="text-sm text-[#b9c1c7]">Difficulty</dt>
+                <dd className="font-semibold">{suggestion.difficulty}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[#b9c1c7]">Timer</dt>
+                <dd className="font-semibold">Random</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[#b9c1c7]">Reward</dt>
+                <dd className="font-semibold">+{suggestion.xpReward} XP</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[#b9c1c7]">Gold</dt>
+                <dd className="font-semibold text-[#e4b155]">
+                  +{suggestion.goldReward}
+                </dd>
+              </div>
+            </dl>
+
+            <p className="mt-5 max-w-xl text-[#d5dade]">
+              <span className="font-semibold text-[#eef0ec]">
+                To finish this quest:
+              </span>{" "}
+              {suggestion.completionCondition}
+            </p>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={acceptAIQuest}
+                disabled={accepting || activeQuests.length >= MAX_ACTIVE_QUESTS}
+                className="rounded-md bg-[#c8932b] px-5 py-3 font-semibold text-[#17212b] transition hover:bg-[#d9a43a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4b155] disabled:opacity-50"
+              >
+                {accepting ? "Accepting..." : "Accept and start the clock"}
+              </button>
+
+              <button
+                type="button"
+                onClick={rejectAIQuest}
+                disabled={accepting}
+                className="rounded-md border border-white/30 px-5 py-3 font-semibold text-[#eef0ec] transition hover:bg-white/10 disabled:opacity-50"
+              >
+                Pass
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Active quests */}
+      <section>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className={`${display.className} text-3xl font-bold`}>
+            Active quests
+          </h2>
+        </div>
+
+        <form onSubmit={handleAdd} className="mb-4 flex gap-3">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Write your own quest"
+            aria-label="New quest title"
+            disabled={slotsRemaining === 0}
+            className="min-w-0 flex-1 rounded-md border border-[#c3c9c4] bg-white px-4 py-3 placeholder:text-[#8a949b] focus:border-[#1f6f6b] focus:outline-none focus:ring-2 focus:ring-[#1f6f6b]/25 disabled:bg-[#eef0ec]"
+          />
+          <button
+            type="submit"
+            disabled={!title.trim() || slotsRemaining === 0}
+            className="rounded-md bg-[#17212b] px-5 py-3 font-semibold text-white transition hover:bg-[#2a3846] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Add
+          </button>
+        </form>
+
+        <div className="rounded-lg border border-[#d8dcd7] bg-white">
+          {activeQuests.length === 0 ? (
+            <p className="p-6 text-[#5b6770]">
+              No active quests. Ask the Quest Master for one, or write your own.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#e4e7e3]">
+              {activeQuests.map((quest) => (
+                <li key={quest.id} className="flex items-start gap-4 p-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearQuestTimer(quest.title);
+                      void toggleQuest(quest.id);
+                    }}
+                    aria-label={`Complete ${quest.title}`}
+                    className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-2 border-[#9aa4ab] transition hover:border-[#1f6f6b] hover:bg-[#1f6f6b]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6f6b]"
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg font-medium">{quest.title}</p>
+                    <QuestTimer title={quest.title} />
+                  </div>
+
+                  <span className="shrink-0 pt-0.5 text-sm font-semibold text-[#1f6f6b]">
+                    +{quest.xpReward} XP
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Quest history */}
+      <section className="overflow-hidden rounded-lg border border-[#d8dcd7] bg-white">
         <button
           type="button"
           onClick={() => setShowHistory(!showHistory)}
           aria-expanded={showHistory}
-          className="group flex w-full items-center justify-between p-5 text-left transition-colors duration-300 hover:bg-slate-50"
+          aria-controls="quest-history"
+          className="group flex w-full items-center justify-between p-5 text-left transition-colors duration-300 hover:bg-[#f5f6f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1f6f6b]"
         >
           <div>
-            <h2 className="text-xl font-bold text-slate-900 transition-colors group-hover:text-amber-600">
-              🏆 Quest History
+            <h2 className={`${display.className} text-2xl font-bold`}>
+              Finished quests
             </h2>
-
-            <p className="mt-1 text-sm text-gray-500">
-              {completedQuests.length} quests completed
+            <p className="mt-1 text-sm text-[#5b6770]">
+              {completedQuests.length} completed
             </p>
           </div>
 
-          <span
-            className={`flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-all duration-300 ${
-              showHistory
-                ? "rotate-180 bg-amber-100 text-amber-600"
-                : ""
-            }`}
-          >
-            ▼
+          <span className="flex items-center gap-2 text-sm font-semibold text-[#1f6f6b]">
+            {showHistory ? "Hide" : "Show"}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className={`h-5 w-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                showHistory ? "rotate-180" : ""
+              }`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 8l5 5 5-5" />
+            </svg>
           </span>
         </button>
 
+        {/* The panel stays mounted so it can animate open and closed. */}
         <div
-          className={`grid transition-[grid-template-rows] duration-500 ease-in-out ${
+          id="quest-history"
+          inert={!showHistory}
+          className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             showHistory
-              ? "grid-rows-[1fr]"
-              : "grid-rows-[0fr]"
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0"
           }`}
         >
           <div className="min-h-0 overflow-hidden">
-            <div
-              className={`border-t border-slate-100 transition-all duration-500 ease-out ${
-                showHistory
-                  ? "translate-y-0 opacity-100"
-                  : "-translate-y-3 opacity-0"
-              }`}
-            >
+            <div className="border-t border-[#e4e7e3]">
               {completedQuests.length === 0 ? (
-                <p className="p-6 text-center text-gray-500">
-                  No completed quests yet. Your achievements will appear here!
+                <p className="p-5 text-[#5b6770]">
+                  Nothing finished yet. Completed quests will be listed here.
                 </p>
               ) : (
-                <ul>
+                <ul className="max-h-96 divide-y divide-[#e4e7e3] overflow-y-auto">
                   {[...completedQuests].reverse().map((quest, index) => (
                     <li
                       key={quest.id}
                       style={{
                         transitionDelay: showHistory
-                          ? `${index * 60}ms`
+                          ? `${Math.min(index, 8) * 55 + 120}ms`
                           : "0ms",
                       }}
-                      className={`flex items-center gap-3 border-b border-slate-100 px-5 py-4 last:border-b-0 transition-all duration-300 ${
+                      className={`flex items-center gap-4 px-5 py-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                         showHistory
-                          ? "translate-x-0 opacity-100"
-                          : "-translate-x-3 opacity-0"
+                          ? "translate-y-0 opacity-100"
+                          : "-translate-y-2 opacity-0"
                       }`}
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1f6f6b]/10 text-sm text-[#1f6f6b]"
+                      >
                         ✓
                       </span>
-
-                      <span className="min-w-0 flex-1 text-gray-400 line-through">
+                      <span className="min-w-0 flex-1 text-[#5b6770]">
                         {quest.title}
                       </span>
-
-                      <span className="shrink-0 rounded-full bg-green-50 px-3 py-1 text-sm font-semibold text-green-600">
+                      <span className="shrink-0 text-sm font-semibold text-[#1f6f6b]">
                         +{quest.xpReward} XP
                       </span>
                     </li>
@@ -584,7 +539,7 @@ export default function QuestsPage() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

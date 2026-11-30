@@ -82,22 +82,22 @@ export function QuestTimer({ title }: { title: string }) {
   return (
     <div className="mt-2">
       <div className="flex items-center justify-between text-sm">
-        <span className={done ? "font-semibold text-red-600" : "text-slate-600"}>
-          {done ? "⏰ Time's up!" : "⏱ Time left"}
+        <span className={done ? "font-semibold text-red-600" : "text-[#5b6770]"}>
+          {done ? "Time's up!" : "Time left"}
         </span>
         <span
           className={`font-mono font-bold tabular-nums ${
-            done ? "text-red-600" : "text-slate-900"
+            done ? "text-red-600" : "text-[#17212b]"
           }`}
         >
           {format(remaining)}
         </span>
       </div>
 
-      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#e4e7e3]">
         <div
           className={`h-2 rounded-full transition-[width] duration-1000 ease-linear ${
-            done ? "bg-red-500" : "bg-purple-500"
+            done ? "bg-red-500" : "bg-[#1f6f6b]"
           }`}
           style={{ width: `${progress}%` }}
         />
