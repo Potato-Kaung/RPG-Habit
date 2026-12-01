@@ -74,6 +74,7 @@ function cleanQuests(list: unknown) {
 
 
 export async function POST(request: Request) {
+  let outputLanguage: "en" | "ja" = "en";
   try {
     // 1) The user must be logged in (otherwise anyone could use your AI quota).
     const token = request.headers
@@ -94,20 +95,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please log in first." }, { status: 401 });
     }
 
-    // 2) The API key must exist. Created inside the handler so a missing key
-    //    returns a readable JSON error instead of crashing the whole route.
+    // 2) Read the requested language and validate the request payload.
+    const body = await request.json();
+    outputLanguage = body.language === "ja" ? "ja" : "en";
+
+    // 3) The API key must exist on the server.
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
-        { error: "GEMINI_API_KEY is not set on the server." },
+        { error: outputLanguage === "ja" ? "サーバーにGemini APIキーが設定されていません。管理者にお問い合わせください。" : "GEMINI_API_KEY is not set on the server." },
         { status: 500 }
       );
     }
 
-    
-    // 3) Read and limit what the browser sent.
-const body = await request.json();
-const playerLevel = clamp(body.playerLevel, 1, 999, 1);
+    // 4) Read and limit what the browser sent.
+    const playerLevel = clamp(body.playerLevel, 1, 999, 1);
 const availableMinutes = clamp(body.availableMinutes, 5, 240, 30);
 const activeQuests = cleanQuests(body.activeQuests);
 const completedQuests = cleanQuests(body.completedQuests); // newest first
@@ -132,7 +134,7 @@ const response = await ai.models.generateContent({
   model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   contents: prompt,
   config: {
-    systemInstruction: SYSTEM_PROMPT,
+    systemInstruction: `${SYSTEM_PROMPT}\n\nOUTPUT LANGUAGE: ${outputLanguage === "ja" ? "Japanese. Write every user-facing quest field in natural Japanese." : "English. Write every user-facing quest field in natural English."} Keep the JSON keys exactly as specified.`,
     responseMimeType: "application/json",
     temperature: 0.8,
   },
@@ -166,8 +168,12 @@ const response = await ai.models.generateContent({
     console.error("AI Quest API error:", error);
 
     const message = error instanceof Error ? error.message : "";
-    const friendly =
-      message.includes("429") || message.includes("RESOURCE_EXHAUSTED")
+    const isQuotaError = message.includes("429") || message.includes("RESOURCE_EXHAUSTED");
+    const friendly = outputLanguage === "ja"
+      ? isQuotaError
+        ? "現在、AIの無料利用上限に達しています。時間をおいて再度お試しください。"
+        : "クエストを生成できませんでした。もう一度お試しください。"
+      : isQuotaError
         ? "The free AI limit has been reached for now. Please try again later."
         : "Could not generate a quest. Please try again.";
 

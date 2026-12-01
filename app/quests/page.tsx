@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useState } from "react";
 import { Alegreya } from "next/font/google";
 import { useGame } from "../context/GameContext";
+import { useLanguage } from "../context/LanguageContext";
 import {
   QuestTimer,
   saveQuestTimer,
@@ -40,6 +41,8 @@ interface APIResponse {
 }
 
 export default function QuestsPage() {
+  const { t, language } = useLanguage();
+
   const {
     player,
     activeQuests,
@@ -98,7 +101,7 @@ export default function QuestsPage() {
       } = await supabase.auth.getSession();
 
       if (sessionError || !session) {
-        throw new Error("Please log in first.");
+        throw new Error(t("shop.loginFirst"));
       }
 
       // Send the most recent completed quests, newest first.
@@ -128,6 +131,7 @@ export default function QuestsPage() {
           activeQuests: currentActive,
           completedQuests: recentCompleted,
           availableMinutes: 30,
+          language,
         }),
       });
 
@@ -152,7 +156,7 @@ export default function QuestsPage() {
       }
 
       if (!data.quest || !data.quest.title) {
-        throw new Error("The AI did not return a valid quest.");
+        throw new Error(t("quests.invalidAI"));
       }
 
       const quest = data.quest;
@@ -163,9 +167,7 @@ export default function QuestsPage() {
         !quest.completionCondition ||
         !["Easy", "Medium", "Hard"].includes(quest.difficulty)
       ) {
-        throw new Error(
-          "The AI generated an incomplete quest. Please try again."
-        );
+        throw new Error(t("quests.incompleteAI"));
       }
 
       if (
@@ -175,9 +177,7 @@ export default function QuestsPage() {
             quest.title.toLowerCase().trim()
         )
       ) {
-        throw new Error(
-          "The AI generated an existing active quest. Please try again."
-        );
+        throw new Error(t("quests.duplicateAI"));
       }
 
       setSuggestion(quest);
@@ -222,7 +222,7 @@ export default function QuestsPage() {
       setSuggestion(null);
     } catch (error) {
       console.error("Failed to accept AI quest:", error);
-      setAiError("Could not accept this quest. Please try again.");
+      setAiError(t("quests.acceptFailed"));
     } finally {
       setAccepting(false);
     }
@@ -236,7 +236,7 @@ export default function QuestsPage() {
   }
 
   if (loading) {
-    return <div className="p-6 text-[#5b6770]">Loading your quests...</div>;
+    return <div className="p-6 text-[#5b6770]">{t("quests.loading")}</div>;
   }
 
   const xpPercent = Math.min(100, Math.max(0, player.xp));
@@ -245,9 +245,9 @@ export default function QuestsPage() {
     <div className="space-y-8 text-[#17212b]">
       {/* Header */}
       <header className="border-b border-[#d8dcd7] pb-6">
-        <h1 className={`${display.className} text-5xl font-bold`}>Quests</h1>
+        <h1 className={`${display.className} text-5xl font-bold`}>{t("quests.title")}</h1>
         <p className="mt-2 max-w-md text-[#5b6770]">
-          Take a quest, beat the clock, collect the reward.
+          {t("quests.subtitle")}
         </p>
       </header>
 
@@ -256,7 +256,7 @@ export default function QuestsPage() {
         <div>
           <div className="flex items-baseline justify-between">
             <span className={`${display.className} text-2xl font-bold`}>
-              Level {player.level}
+              {t("quests.level", { level: player.level })}
             </span>
             <span className="text-sm text-[#5b6770]">{player.xp} / 100 XP</span>
           </div>
@@ -266,7 +266,7 @@ export default function QuestsPage() {
             aria-valuenow={xpPercent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="XP progress"
+            aria-label={t("quests.xpProgress")}
           >
             <div
               className="h-full rounded-full bg-[#1f6f6b] transition-[width] duration-500"
@@ -278,10 +278,10 @@ export default function QuestsPage() {
         <div>
           <div className="flex items-baseline justify-between">
             <span className={`${display.className} text-2xl font-bold`}>
-              Quest slots
+              {t("quests.slots")}
             </span>
             <span className="text-sm text-[#5b6770]">
-              {activeQuests.length} of {MAX_ACTIVE_QUESTS} used
+              {t("quests.slotsUsed", { used: activeQuests.length, max: MAX_ACTIVE_QUESTS })}
             </span>
           </div>
           <div className="mt-3 flex gap-2">
@@ -296,7 +296,7 @@ export default function QuestsPage() {
           </div>
           {slotsRemaining === 0 && (
             <p className="mt-2 text-sm text-[#5b6770]">
-              All slots are full. Finish a quest to free one.
+              {t("quests.slotsFull")}
             </p>
           )}
         </div>
@@ -305,11 +305,10 @@ export default function QuestsPage() {
       {/* Quest Master */}
       <section className="rounded-lg border-l-4 border-[#c8932b] bg-[#17212b] p-6 text-[#eef0ec]">
         <h2 className={`${display.className} text-3xl font-bold`}>
-          Quest Master
+          {t("quests.questMaster")}
         </h2>
         <p className="mt-2 max-w-lg text-[#b9c1c7]">
-          Reads what you have finished lately and hands you the next
-          challenge in the same line of work.
+          {t("quests.questMasterDescription")}
         </p>
 
         {!suggestion && (
@@ -319,7 +318,7 @@ export default function QuestsPage() {
             disabled={generating || accepting || slotsRemaining === 0}
             className="mt-5 rounded-md bg-[#c8932b] px-5 py-3 font-semibold text-[#17212b] transition hover:bg-[#d9a43a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4b155] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {generating ? "Reading your history..." : "Ask for a quest"}
+            {generating ? t("quests.readingHistory") : t("quests.ask")}
           </button>
         )}
 
@@ -341,19 +340,19 @@ export default function QuestsPage() {
 
             <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               <div>
-                <dt className="text-sm text-[#b9c1c7]">Difficulty</dt>
-                <dd className="font-semibold">{suggestion.difficulty}</dd>
+                <dt className="text-sm text-[#b9c1c7]">{t("quests.difficulty")}</dt>
+                <dd className="font-semibold">{t(`difficulty.${suggestion.difficulty}`)}</dd>
               </div>
               <div>
-                <dt className="text-sm text-[#b9c1c7]">Timer</dt>
-                <dd className="font-semibold">Random</dd>
+                <dt className="text-sm text-[#b9c1c7]">{t("quests.timer")}</dt>
+                <dd className="font-semibold">{t("quests.random")}</dd>
               </div>
               <div>
-                <dt className="text-sm text-[#b9c1c7]">Reward</dt>
+                <dt className="text-sm text-[#b9c1c7]">{t("quests.reward")}</dt>
                 <dd className="font-semibold">+{suggestion.xpReward} XP</dd>
               </div>
               <div>
-                <dt className="text-sm text-[#b9c1c7]">Gold</dt>
+                <dt className="text-sm text-[#b9c1c7]">{t("common.gold")}</dt>
                 <dd className="font-semibold text-[#e4b155]">
                   +{suggestion.goldReward}
                 </dd>
@@ -362,7 +361,7 @@ export default function QuestsPage() {
 
             <p className="mt-5 max-w-xl text-[#d5dade]">
               <span className="font-semibold text-[#eef0ec]">
-                To finish this quest:
+                {t("quests.toFinish")}
               </span>{" "}
               {suggestion.completionCondition}
             </p>
@@ -374,7 +373,7 @@ export default function QuestsPage() {
                 disabled={accepting || activeQuests.length >= MAX_ACTIVE_QUESTS}
                 className="rounded-md bg-[#c8932b] px-5 py-3 font-semibold text-[#17212b] transition hover:bg-[#d9a43a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4b155] disabled:opacity-50"
               >
-                {accepting ? "Accepting..." : "Accept and start the clock"}
+                {accepting ? t("quests.accepting") : t("quests.acceptStart")}
               </button>
 
               <button
@@ -383,7 +382,7 @@ export default function QuestsPage() {
                 disabled={accepting}
                 className="rounded-md border border-white/30 px-5 py-3 font-semibold text-[#eef0ec] transition hover:bg-white/10 disabled:opacity-50"
               >
-                Pass
+                {t("quests.pass")}
               </button>
             </div>
           </div>
@@ -394,7 +393,7 @@ export default function QuestsPage() {
       <section>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className={`${display.className} text-3xl font-bold`}>
-            Active quests
+            {t("quests.active")}
           </h2>
         </div>
 
@@ -403,8 +402,8 @@ export default function QuestsPage() {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Write your own quest"
-            aria-label="New quest title"
+            placeholder={t("quests.writeOwn")}
+            aria-label={t("quests.writeOwn")}
             disabled={slotsRemaining === 0}
             className="min-w-0 flex-1 rounded-md border border-[#c3c9c4] bg-white px-4 py-3 placeholder:text-[#8a949b] focus:border-[#1f6f6b] focus:outline-none focus:ring-2 focus:ring-[#1f6f6b]/25 disabled:bg-[#eef0ec]"
           />
@@ -413,14 +412,14 @@ export default function QuestsPage() {
             disabled={!title.trim() || slotsRemaining === 0}
             className="rounded-md bg-[#17212b] px-5 py-3 font-semibold text-white transition hover:bg-[#2a3846] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Add
+            {t("quests.add")}
           </button>
         </form>
 
         <div className="rounded-lg border border-[#d8dcd7] bg-white">
           {activeQuests.length === 0 ? (
             <p className="p-6 text-[#5b6770]">
-              No active quests. Ask the Quest Master for one, or write your own.
+              No active quests. Ask the {t("quests.questMaster")} for one, or write your own.
             </p>
           ) : (
             <ul className="divide-y divide-[#e4e7e3]">
@@ -432,7 +431,7 @@ export default function QuestsPage() {
                       clearQuestTimer(quest.title);
                       void toggleQuest(quest.id);
                     }}
-                    aria-label={`Complete ${quest.title}`}
+                    aria-label={t("quests.completeAria", { title: quest.title })}
                     className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-2 border-[#9aa4ab] transition hover:border-[#1f6f6b] hover:bg-[#1f6f6b]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6f6b]"
                   />
 
@@ -462,15 +461,15 @@ export default function QuestsPage() {
         >
           <div>
             <h2 className={`${display.className} text-2xl font-bold`}>
-              Finished quests
+              {t("quests.finished")}
             </h2>
             <p className="mt-1 text-sm text-[#5b6770]">
-              {completedQuests.length} completed
+              {t("quests.completedCount", { count: completedQuests.length })}
             </p>
           </div>
 
           <span className="flex items-center gap-2 text-sm font-semibold text-[#1f6f6b]">
-            {showHistory ? "Hide" : "Show"}
+            {showHistory ? t("quests.hide") : t("quests.show")}
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
@@ -502,7 +501,7 @@ export default function QuestsPage() {
             <div className="border-t border-[#e4e7e3]">
               {completedQuests.length === 0 ? (
                 <p className="p-5 text-[#5b6770]">
-                  Nothing finished yet. Completed quests will be listed here.
+                  {t("quests.noneFinished")}
                 </p>
               ) : (
                 <ul className="max-h-96 divide-y divide-[#e4e7e3] overflow-y-auto">

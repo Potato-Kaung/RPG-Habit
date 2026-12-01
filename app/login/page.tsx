@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Alegreya } from "next/font/google";
 import { supabase } from "@/lib/supabase";
+import { useLanguage } from "../context/LanguageContext";
 
 const display = Alegreya({ subsets: ["latin"], weight: ["600", "700"] });
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,9 +42,7 @@ export default function LoginPage() {
 
     try {
       if (!email.trim() || password.length < 6) {
-        throw new Error(
-          "Enter a valid email and a password of at least 6 characters."
-        );
+        throw new Error(t("auth.validationLogin"));
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -53,7 +53,7 @@ export default function LoginPage() {
       if (error) throw error;
 
       if (!data.session) {
-        setMessage("No session was returned. Please try again.");
+        setMessage(t("auth.noSession"));
         return;
       }
 
@@ -61,7 +61,7 @@ export default function LoginPage() {
       router.refresh();
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Something went wrong."
+        error instanceof Error ? error.message : t("auth.genericError")
       );
     } finally {
       setLoading(false);
@@ -77,7 +77,7 @@ export default function LoginPage() {
   if (checkingSession) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f3f5f2]">
-        <p className="text-[#5b6770]">Checking login...</p>
+        <p className="text-[#5b6770]">{t("login.checking")}</p>
       </div>
     );
   }
@@ -94,7 +94,7 @@ export default function LoginPage() {
           </Link>
 
           <p className="mt-2 text-sm text-[#5b6770]">
-            Your journey begins here.
+            {t("login.brandLine")}
           </p>
         </div>
 
@@ -105,12 +105,11 @@ export default function LoginPage() {
           <div className="border-l-[5px] border-[#c9952e] bg-[#17212b] px-7 py-8 text-white">
 
             <h1 className={`${display.className} text-4xl font-bold`}>
-              Welcome back
+              {t("login.title")}
             </h1>
 
             <p className="mt-3 text-[#cbd3dc] leading-relaxed">
-              Return to your journey, continue your quests,
-              and build your legend one day at a time.
+              {t("login.description")}
             </p>
 
           </div>
@@ -123,7 +122,7 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="mb-2 block text-sm font-semibold text-[#17212b]"
               >
-                Email
+                {t("common.email")}
               </label>
 
               <input
@@ -132,7 +131,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
+                placeholder={t("login.emailPlaceholder")}
                 required
                 className="w-full rounded-lg border border-[#d8dcd7] bg-[#f8faf8] px-4 py-3 text-[#17212b] outline-none transition focus:border-[#1f6f6b] focus:ring-2 focus:ring-[#1f6f6b]/20"
               />
@@ -145,14 +144,14 @@ export default function LoginPage() {
                   htmlFor="password"
                   className="text-sm font-semibold text-[#17212b]"
                 >
-                  Password
+                  {t("common.password")}
                 </label>
 
                 <Link
                   href="/forgot-password"
                   className="text-sm font-medium text-[#1f6f6b] hover:underline"
                 >
-                  Forgot password?
+                  {t("login.forgot")}
                 </Link>
 
               </div>
@@ -163,7 +162,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
+                placeholder={t("login.passwordPlaceholder")}
                 required
                 className="w-full rounded-lg border border-[#d8dcd7] bg-[#f8faf8] px-4 py-3 text-[#17212b] outline-none transition focus:border-[#1f6f6b] focus:ring-2 focus:ring-[#1f6f6b]/20"
               />
@@ -184,7 +183,7 @@ export default function LoginPage() {
               disabled={loading || !email.trim() || password.length < 6}
               className="w-full rounded-lg border-l-[4px] border-[#c9952e] bg-[#17212b] px-5 py-3.5 font-semibold text-white transition hover:bg-[#263746] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {loading ? "Entering your world..." : "Log in"}
+              {loading ? t("login.submitting") : t("login.submit")}
             </button>
 
           </form>
@@ -193,12 +192,12 @@ export default function LoginPage() {
 
         {/* Signup */}
         <p className="mt-6 text-center text-sm text-[#5b6770]">
-          New adventurer?{" "}
+          {t("login.newPlayer")}{" "}
           <Link
             href="/signup"
             className="font-semibold text-[#1f6f6b] hover:underline"
           >
-            Create an account
+            {t("login.createAccount")}
           </Link>
         </p>
 
@@ -207,12 +206,12 @@ export default function LoginPage() {
           href="/"
           className="mt-4 block text-center text-sm text-[#5b6770] transition hover:text-[#17212b] hover:underline"
         >
-          ← Back to home
+          {t("common.backHome")}
         </Link>
 
         {/* Footer */}
         <p className="mt-8 text-center text-xs text-[#89939a]">
-          Forge your habits. Level up your life.
+          {t("login.footer")}
         </p>
 
       </div>

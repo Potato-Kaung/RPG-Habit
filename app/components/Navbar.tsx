@@ -6,19 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { Coins, Menu, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useGame } from "../context/GameContext";
-
-const MEMBER_LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/quests", label: "Quests" },
-  { href: "/shop", label: "Shop" },
-  { href: "/profile", label: "Profile" },
-  { href: "/settings", label: "Settings" },
-];
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { player } = useGame();
+  const { language, setLanguage, t } = useLanguage();
 
   const [loggedIn, setLoggedIn] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -84,8 +78,14 @@ export default function Navbar() {
   }
 
   const links = [
-    { href: "/", label: "Home" },
-    ...(!checking && loggedIn ? MEMBER_LINKS : []),
+    { href: "/", label: t("nav.home") },
+    ...(!checking && loggedIn ? [
+      { href: "/dashboard", label: t("nav.dashboard") },
+      { href: "/quests", label: t("nav.quests") },
+      { href: "/shop", label: t("nav.shop") },
+      { href: "/profile", label: t("nav.profile") },
+      { href: "/settings", label: t("nav.settings") },
+    ] : []),
   ];
 
   function isActive(href: string) {
@@ -139,6 +139,15 @@ export default function Navbar() {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setLanguage(language === "en" ? "ja" : "en")}
+            aria-label={t("language.label")}
+            className="rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:bg-white/10"
+          >
+            {language === "en" ? "🇯🇵 日本語" : "🇬🇧 English"}
+          </button>
+
           {!checking && loggedIn && (
             <>
               {gold}
@@ -147,7 +156,7 @@ export default function Navbar() {
                 onClick={handleLogout}
                 className="rounded-md border border-white/30 px-4 py-2 text-sm font-semibold transition hover:bg-white/10"
               >
-                Log out
+                {t("nav.logout")}
               </button>
             </>
           )}
@@ -157,7 +166,7 @@ export default function Navbar() {
               href="/login"
               className="rounded-md bg-gold px-4 py-2 text-sm font-semibold text-ink transition hover:bg-[#d9a43a]"
             >
-              Log in
+              {t("nav.login")}
             </Link>
           )}
         </div>
@@ -168,7 +177,7 @@ export default function Navbar() {
           onClick={() => setMenuOpen(!menuOpen)}
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
           className="rounded-md p-2 transition hover:bg-white/10 md:hidden"
         >
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -204,15 +213,26 @@ export default function Navbar() {
             {!checking && loggedIn && (
               <div className="mt-3 flex items-center justify-between">
                 {gold}
-                <button
-                  type="button"
-                  onClick={handleLogout}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
                   className="rounded-md border border-white/30 px-4 py-2 text-sm font-semibold transition hover:bg-white/10"
                 >
-                  Log out
-                </button>
+                    {t("nav.logout")}
+                  </button>
+                </div>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => setLanguage(language === "en" ? "ja" : "en")}
+              aria-label={t("language.label")}
+              className="mt-2 self-start rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:bg-white/10"
+            >
+              {language === "en" ? "🇯🇵 日本語" : "🇬🇧 English"}
+            </button>
 
             {!checking && !loggedIn && (
               <Link
@@ -220,7 +240,7 @@ export default function Navbar() {
                 onClick={() => setMenuOpen(false)}
                 className="mt-3 rounded-md bg-gold px-4 py-3 text-center font-semibold text-ink"
               >
-                Log in
+                {t("nav.login")}
               </Link>
             )}
           </div>

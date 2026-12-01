@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Alegreya } from "next/font/google";
 import { GameProvider } from "./context/GameContext";
 import Navbar from "./components/Navbar";
+import { LanguageProvider } from "./context/LanguageContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -36,10 +37,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${alegreya.variable} antialiased`}
       >
-        <GameProvider>
-          <Navbar />
-          <main className="mx-auto max-w-6xl p-6">{children}</main>
-        </GameProvider>
+        <LanguageProvider>
+          <GameProvider>
+            <Navbar />
+            <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
+          </GameProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -13,9 +13,11 @@ import {
 import AuthGuard from "../components/AuthGuard";
 import { useGame } from "../context/GameContext";
 import { SHOP_ITEMS, type EquipmentSlot } from "@/lib/shopItems";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function ShopPage() {
   const { player, ownedItems, equipped, buyItem, equipItem } = useGame();
+  const { t } = useLanguage();
   const [selectedTab, setSelectedTab] = useState<"all" | EquipmentSlot>("all");
   const [feedback, setFeedback] = useState<{
     ok: boolean;
@@ -49,7 +51,7 @@ export default function ShopPage() {
       const target = SHOP_ITEMS.find((i) => i.id === itemId);
       setFeedback({
         ok: true,
-        message: `Equipped ${target?.name ?? "item"}!`,
+        message: t("shop.equippedItem", { name: target?.name ?? "item" }),
       });
       return;
     }
@@ -66,16 +68,16 @@ export default function ShopPage() {
         {/* Shop Header */}
         <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl bg-slate-900 p-6 text-white shadow-lg md:flex-row md:items-center">
           <div>
-            <h1 className="text-4xl font-bold">🏪 Adventurer&apos;s Armory</h1>
+            <h1 className="text-4xl font-bold">{t("shop.title")}</h1>
             <p className="mt-2 text-gray-300">
-              Spend the Gold earned from quests on spears, shields, and gear!
+              {t("shop.subtitle")}
             </p>
           </div>
 
           <div className="flex items-center gap-3 rounded-xl border border-yellow-500/40 bg-slate-800 px-5 py-3">
             <Coins className="h-7 w-7 text-yellow-400" />
             <div>
-              <p className="text-xs text-gray-400">Available Gold</p>
+              <p className="text-xs text-gray-400">{t("shop.availableGold")}</p>
               <p className="text-2xl font-bold text-yellow-400">
                 {player.gold} G
               </p>
@@ -99,11 +101,11 @@ export default function ShopPage() {
         {/* Category Filter Tabs */}
         <div className="mb-6 flex flex-wrap gap-2">
           {[
-            { key: "all", label: "All Gear" },
-            { key: "weapon", label: "⚔️ Weapons & Spears" },
-            { key: "shield", label: "🛡️ Shields" },
-            { key: "accessory", label: "💍 Accessories" },
-            { key: "boots", label: "👢 Boots" },
+            { key: "all", label: t("shop.allGear") },
+            { key: "weapon", label: t("shop.weapons") },
+            { key: "shield", label: t("shop.shields") },
+            { key: "accessory", label: t("shop.accessories") },
+            { key: "boots", label: t("shop.boots") },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -169,14 +171,14 @@ export default function ShopPage() {
                       className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-100 py-2.5 font-bold text-blue-700"
                     >
                       <CheckCircle2 className="h-5 w-5" />
-                      Equipped
+                      {t("shop.equipped")}
                     </button>
                   ) : isOwned ? (
                     <button
                       onClick={() => handleAction(item.id, true)}
                       className="w-full rounded-lg bg-slate-800 py-2.5 font-bold text-white hover:bg-slate-700"
                     >
-                      Equip Item
+                      {t("shop.equip")}
                     </button>
                   ) : (
                     <button
@@ -189,10 +191,10 @@ export default function ShopPage() {
                       }`}
                     >
                       {buyingId === item.id
-                        ? "Purchasing..."
+                        ? t("shop.purchasing")
                         : canAfford
-                        ? `Buy (${item.price} G)`
-                        : "Not Enough Gold"}
+                        ? t("shop.buy", { price: item.price })
+                        : t("shop.notEnough")}
                     </button>
                   )}
                 </div>

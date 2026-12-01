@@ -10,6 +10,7 @@ import {
 } from "react";
 import { supabase } from "@/lib/supabase";
 import { SHOP_ITEMS, type EquipmentSlot } from "@/lib/shopItems";
+import { useLanguage } from "./LanguageContext";
 
 const XP_PER_LEVEL = 100;
 const HP_PER_LEVEL = 20;
@@ -77,6 +78,7 @@ const defaultEquipped: EquippedGear = {
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
 export function GameProvider({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const [quests, setQuests] = useState<Quest[]>([]);
   const [player, setPlayer] = useState<PlayerStats>(defaultPlayer);
   const [loading, setLoading] = useState(true);
@@ -426,18 +428,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
   ): Promise<{ ok: boolean; message: string }> => {
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) {
-      return { ok: false, message: "Item not found." };
+      return { ok: false, message: t("shop.itemNotFound") };
     }
 
     if (ownedItems.includes(item.id)) {
       equipItem(item.id);
-      return { ok: true, message: `Equipped ${item.name}!` };
+      return { ok: true, message: t("shop.equippedItem", { name: item.name }) };
     }
 
     if (player.gold < item.price) {
       return {
         ok: false,
-        message: `Not enough Gold! Requires ${item.price} G, you currently have ${player.gold} G.`,
+        message: t("shop.notEnoughDetails", { required: item.price, current: player.gold }),
       };
     }
 
@@ -447,7 +449,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     } = await supabase.auth.getSession();
 
     if (authError || !session?.user) {
-      return { ok: false, message: "Please log in first." };
+      return { ok: false, message: t("shop.loginFirst") };
     }
 
     const newGold = player.gold - item.price;
@@ -459,7 +461,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     if (statsError) {
       console.error("Failed to purchase item:", statsError);
-      return { ok: false, message: "Purchase failed. Please try again later." };
+      return { ok: false, message: t("shop.purchaseFailed") };
     }
 
     setPlayer((prev) => ({ ...prev, gold: newGold }));
@@ -473,7 +475,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     return {
       ok: true,
-      message: `Purchased and equipped ${item.name} for ${item.price} G!`,
+      message: t("shop.purchasedEquipped", { name: item.name, price: item.price }),
     };
   };
 
