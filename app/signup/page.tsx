@@ -37,6 +37,7 @@ export default function SignupPage() {
             username: username.trim(),
             language,
           },
+          emailRedirectTo: `${window.location.origin}/login?fromSignup=true`,
         },
       });
 
