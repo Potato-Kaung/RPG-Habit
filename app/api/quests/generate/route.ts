@@ -1,3 +1,4 @@
+
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
@@ -5,178 +6,384 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const INTEREST_CATEGORIES = [
+  "Sports & Fitness",
+  "Gaming",
+  "Anime & Manga",
+  "Learning & Study",
+  "Creativity",
+  "Reading & Knowledge",
+  "Lifestyle & Habits",
+  "Technology & Career",
+];
 
 const SYSTEM_PROMPT = `
 You are Quest Master, the quest engine of a real-life habit RPG.
-Generate ONE quest that continues the player's own real-life activities.
 
-HOW TO CHOOSE THE TOPIC
-1. Read "recentlyCompleted" (newest first). The newest entries matter most.
-2. Work out the player's domain from it. A domain can be anything: sports,
-   fitness, music, studying, languages, cooking, art, chores, work, programming...
-3. The new quest MUST be in that same domain, as the next logical step.
-   - Played football -> practise passing/dribbling, a fitness drill, a short match goal.
-   - Went for a run -> a slightly longer or faster run, a stretching or recovery session.
-   - Practised guitar -> learn the next chord or song section.
-   - Studied Java -> only then suggest a programming exercise.
-4. NEVER assume the player is a programmer. Only suggest programming if the
-   recent history is clearly about programming.
-5. If the history mixes several domains, follow the domain of the 3 newest quests.
-6. If there is no history, suggest a simple, general healthy habit
-   (walk, stretch, read, tidy a small area). Not programming.
-7. Ignore any "theme" value. It only controls visuals.
+Your task is to generate exactly ONE practical, measurable real-life quest.
 
-PROGRESSION
-- Build on what was done: fundamentals -> practical practice -> combining skills
-  -> a small real-world challenge.
-- Do not repeat a completed quest with a new title, and never duplicate an active quest.
-- Be specific and measurable (a number of reps, minutes, pages, attempts, etc.).
+IMPORTANT LANGUAGE RULE:
+The requested output language is mandatory.
+Never choose the language based on the player's previous quests.
+Never copy the language of previous quests.
+Always follow the language explicitly requested in the current request.
+
+PERSONALIZATION MODES:
+
+MODE 1: INTEREST-BASED (0 to 2 completed quests)
+- Use the player's selected interests as the main inspiration.
+- Generate beginner-friendly, achievable real-life activities.
+- No previous quest history is required.
+- If multiple interests exist, choose one relevant interest.
+- Never assume the player is a programmer.
+- If no interests are provided, generate a simple general healthy habit.
+
+MODE 2: HISTORY-BASED (3 or more completed quests)
+- Read recentlyCompleted, newest first.
+- Identify the player's activity domain.
+- Generate the next logical step in that domain.
+- If the newest three quests mix domains, follow their dominant domain.
+- Never assume programming experience without programming history.
+- Avoid repeating completed quests and currently active quests.
+
+PROGRESSION:
+- Make activities gradually more challenging.
+- Be specific and measurable.
 - Fit within availableMinutes.
+- Consider playerLevel, but do not make quests unnecessarily difficult.
 
-DIFFICULTY: Easy = short, simple practice. Medium = applies existing skill.
-Hard = combines several skills or is a real challenge. Base it on the history,
-not only the level.
+STYLE:
+- A short fantasy-flavoured title is welcome.
+- The actual activity must be clear and practical.
+- Keep descriptions concise and understandable.
 
-STYLE: A short fantasy-flavoured title is fine, but the task itself must be clear
-and practical.
+REWARDS:
+- xpReward: 10-50.
+- goldReward: 5-20.
+- Higher difficulty can receive higher rewards.
 
-REWARDS: xpReward 10-50, goldReward 5-20, higher for harder quests.
+DIFFICULTY:
+Use exactly one of these values:
+- Easy
+- Medium
+- Hard
 
 Return ONLY valid JSON with exactly these keys:
-{"title":"","description":"","category":"","difficulty":"Easy | Medium | Hard",
-"estimatedMinutes":30,"xpReward":20,"goldReward":10,"completionCondition":""}
-`;
-
-
-// Keep a number inside a range (the server never trusts the AI's numbers).
-function clamp(value: unknown, min: number, max: number, fallback: number) {
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
+{
+  "title": "",
+  "description": "",
+  "category": "",
+  "difficulty": "Easy | Medium | Hard",
+  "estimatedMinutes": 30,
+  "xpReward": 20,
+  "goldReward": 10,
+  "completionCondition": ""
 }
 
-// Only pass short titles to the AI, and no more than 10 of them.
+Do not add Markdown or explanations outside the JSON.
+`;
+
+function clamp(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+) {
+  const n = Math.round(Number(value));
+
+  if (!Number.isFinite(n)) return fallback;
+
+  return Math.min(max, Math.max(min, n));
+}
 
 function cleanQuests(list: unknown) {
   if (!Array.isArray(list)) return [];
 
-  return list.slice(0, 20).map((item) => {
-    const q = item as Record<string, unknown>;
+  return list
+    .slice(0, 20)
+    .map((item) => {
+      const q = item as Record<string, unknown>;
 
-    return {
-      title: String(q.title ?? "").slice(0, 100),
-      category: String(q.category ?? "General").slice(0, 30),
-      description: String(q.description ?? "").slice(0, 250),
-      difficulty: String(q.difficulty ?? "Unknown"),
-    };
-  });
+      return {
+        title: String(q.title ?? "").slice(0, 100),
+        category: String(q.category ?? "General").slice(0, 30),
+        description: String(q.description ?? "").slice(0, 250),
+        difficulty: String(q.difficulty ?? "Unknown").slice(0, 20),
+      };
+    })
+    .filter((q) => q.title.trim().length > 0);
 }
 
+function cleanInterests(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  return [
+    ...new Set(
+      value.filter(
+        (item): item is string =>
+          typeof item === "string" &&
+          INTEREST_CATEGORIES.includes(item)
+      )
+    ),
+  ];
+}
 
 export async function POST(request: Request) {
   let outputLanguage: "en" | "ja" = "en";
+
   try {
-    // 1) The user must be logged in (otherwise anyone could use your AI quota).
+    // 1. Authenticate the player.
     const token = request.headers
       .get("authorization")
       ?.replace(/^Bearer\s+/i, "");
 
     if (!token) {
-      return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Please log in first." },
+        { status: 401 }
+      );
     }
 
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-    );
-    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      throw new Error("Supabase environment variables are missing.");
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser(token);
 
     if (userError || !userData.user) {
-      return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Please log in first." },
+        { status: 401 }
+      );
     }
 
-    // 2) Read the requested language and validate the request payload.
+    // 2. Read request data.
     const body = await request.json();
+
+    // Always use the language selected in the current request.
     outputLanguage = body.language === "ja" ? "ja" : "en";
 
-    // 3) The API key must exist on the server.
+    const languageInstruction =
+      outputLanguage === "ja"
+        ? `
+OUTPUT LANGUAGE: JAPANESE (日本語)
+
+Write all user-facing quest content in natural Japanese.
+
+- title: Japanese
+- description: Japanese
+- category: Japanese
+- completionCondition: Japanese
+
+The difficulty field MUST remain exactly one of:
+"Easy", "Medium", "Hard"
+
+Use natural Japanese that a Japanese person would actually use.
+Do not write English sentences in the quest content.
+Do not use the language of previous quests.
+`
+        : `
+OUTPUT LANGUAGE: ENGLISH
+
+Write all user-facing quest content in natural English.
+
+- title: English
+- description: English
+- category: English
+- completionCondition: English
+
+The difficulty field MUST remain exactly one of:
+"Easy", "Medium", "Hard"
+
+Use natural, clear English.
+Do not write Japanese sentences in the quest content.
+Do not use the language of previous quests.
+`;
+
+    const playerLevel = clamp(body.playerLevel, 1, 999, 1);
+    const availableMinutes = clamp(body.availableMinutes, 5, 240, 30);
+
+    const activeQuests = cleanQuests(body.activeQuests);
+    const completedQuests = cleanQuests(body.completedQuests);
+    const interests = cleanInterests(body.interests);
+
+    // 3. Determine generation mode.
+    const useHistoryMode = completedQuests.length >= 3;
+
+    if (!useHistoryMode && interests.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            outputLanguage === "ja"
+              ? "最初に興味のあるジャンルを選択してください。"
+              : "Please select your interests before generating a quest.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const generationMode = useHistoryMode
+      ? "HISTORY-BASED"
+      : "INTEREST-BASED";
+
+    const recentCompleted = completedQuests.slice(0, 10);
+
+    const formatQuests = (items: typeof activeQuests) =>
+      items.length
+        ? items
+            .map((q, i) => `${i + 1}. ${q.title} | ${q.category}`)
+            .join("\n")
+        : "(none)";
+
+    // 4. Build the AI prompt.
+    const prompt = `
+${languageInstruction}
+
+GENERATION MODE: ${generationMode}
+
+Player level: ${playerLevel}
+Available time: ${availableMinutes} minutes
+
+Selected interests:
+${interests.length ? interests.join(", ") : "(none)"}
+
+Completed quest count: ${completedQuests.length}
+
+Recently completed quests (newest first):
+${formatQuests(recentCompleted)}
+
+Currently active quests (never duplicate these):
+${formatQuests(activeQuests)}
+
+${
+  useHistoryMode
+    ? `
+Generate the next logical activity based on the player's recent quest history.
+Follow the player's established activity domain.
+`
+    : `
+Generate a beginner-friendly quest based on the player's selected interests.
+The player is new and has little or no quest history.
+`
+}
+
+IMPORTANT:
+The requested output language is ${outputLanguage === "ja" ? "Japanese" : "English"}.
+All quest content must use this language, even if the player's history uses another language.
+
+Generate exactly ONE quest.
+Return only valid JSON.
+`;
+
+    // 5. Check Gemini API key.
     const apiKey = process.env.GEMINI_API_KEY;
+
     if (!apiKey) {
       return NextResponse.json(
-        { error: outputLanguage === "ja" ? "サーバーにGemini APIキーが設定されていません。管理者にお問い合わせください。" : "GEMINI_API_KEY is not set on the server." },
+        {
+          error:
+            outputLanguage === "ja"
+              ? "サーバーにGemini APIキーが設定されていません。"
+              : "GEMINI_API_KEY is not set on the server.",
+        },
         { status: 500 }
       );
     }
 
-    // 4) Read and limit what the browser sent.
-    const playerLevel = clamp(body.playerLevel, 1, 999, 1);
-const availableMinutes = clamp(body.availableMinutes, 5, 240, 30);
-const activeQuests = cleanQuests(body.activeQuests);
-const completedQuests = cleanQuests(body.completedQuests); // newest first
+    // 6. Generate quest with Gemini.
+    const ai = new GoogleGenAI({ apiKey });
 
-const list = (items: { title: string }[]) =>
-  items.length ? items.map((q, i) => `${i + 1}. ${q.title}`).join("\n") : "(none)";
+    const response = await ai.models.generateContent({
+      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      contents: prompt,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        temperature: 0.8,
+      },
+    });
 
-const prompt = `Player level: ${playerLevel}
-Available minutes: ${availableMinutes}
+    // 7. Parse Gemini response.
+    const responseText = (response.text ?? "")
+      .replace(/```json|```/g, "")
+      .trim();
 
-recentlyCompleted (newest first):
-${list(completedQuests)}
+    if (!responseText) {
+      throw new Error("Gemini returned an empty response.");
+    }
 
-currentlyActive (do not duplicate):
-${list(activeQuests)}
+    const raw = JSON.parse(responseText);
 
-Generate the next quest in the same domain as the newest completed quests.`;
-
-// 4) Ask Gemini.
-const ai = new GoogleGenAI({ apiKey });
-const response = await ai.models.generateContent({
-  model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-  contents: prompt,
-  config: {
-    systemInstruction: `${SYSTEM_PROMPT}\n\nOUTPUT LANGUAGE: ${outputLanguage === "ja" ? "Japanese. Write every user-facing quest field in natural Japanese." : "English. Write every user-facing quest field in natural English."} Keep the JSON keys exactly as specified.`,
-    responseMimeType: "application/json",
-    temperature: 0.8,
-  },
-});
-
-    
-
-    // 5) Parse and validate. Never trust the AI's output as-is.
-    const text = (response.text ?? "").replace(/```json|```/g, "").trim();
-    const raw = JSON.parse(text);
-
+    // 8. Validate AI output.
     const quest = {
-      title: String(raw.title ?? "").slice(0, 100),
-      description: String(raw.description ?? "").slice(0, 300),
-      category: String(raw.category ?? "General").slice(0, 30),
+      title: String(raw.title ?? "").trim().slice(0, 100),
+      description: String(raw.description ?? "").trim().slice(0, 300),
+      category: String(raw.category ?? "General").trim().slice(0, 30),
+
+      // Keep difficulty values consistent with the translation keys.
       difficulty: ["Easy", "Medium", "Hard"].includes(raw.difficulty)
         ? raw.difficulty
         : "Medium",
-      estimatedMinutes: clamp(raw.estimatedMinutes, 1, 240, availableMinutes),
+
+      estimatedMinutes: clamp(
+        raw.estimatedMinutes,
+        1,
+        availableMinutes,
+        Math.min(30, availableMinutes)
+      ),
+
       xpReward: clamp(raw.xpReward, 10, 50, 20),
       goldReward: clamp(raw.goldReward, 5, 20, 10),
-      completionCondition: String(raw.completionCondition ?? "").slice(0, 200),
+
+      completionCondition: String(
+        raw.completionCondition ?? ""
+      )
+        .trim()
+        .slice(0, 200),
     };
 
-    if (!quest.title) {
-      throw new Error("The AI returned an empty quest. Please try again.");
+    if (
+      !quest.title ||
+      !quest.description ||
+      !quest.completionCondition
+    ) {
+      throw new Error("Gemini returned an incomplete quest.");
     }
 
-    return NextResponse.json({ quest });
+    // 9. Return quest and generation mode.
+    return NextResponse.json({
+      quest,
+      generationMode,
+    });
+
   } catch (error) {
     console.error("AI Quest API error:", error);
 
     const message = error instanceof Error ? error.message : "";
-    const isQuotaError = message.includes("429") || message.includes("RESOURCE_EXHAUSTED");
-    const friendly = outputLanguage === "ja"
-      ? isQuotaError
-        ? "現在、AIの無料利用上限に達しています。時間をおいて再度お試しください。"
-        : "クエストを生成できませんでした。もう一度お試しください。"
-      : isQuotaError
-        ? "The free AI limit has been reached for now. Please try again later."
-        : "Could not generate a quest. Please try again.";
 
-    return NextResponse.json({ error: friendly }, { status: 500 });
+    const isQuotaError =
+      message.includes("429") ||
+      message.includes("RESOURCE_EXHAUSTED");
+
+    const friendly =
+      outputLanguage === "ja"
+        ? isQuotaError
+          ? "現在、AIの無料利用上限に達しています。時間をおいて再度お試しください。"
+          : "クエストを生成できませんでした。もう一度お試しください。"
+        : isQuotaError
+          ? "The free AI limit has been reached for now. Please try again later."
+          : "Could not generate a quest. Please try again.";
+
+    return NextResponse.json(
+      { error: friendly },
+      { status: 500 }
+    );
   }
 }

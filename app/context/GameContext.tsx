@@ -46,6 +46,8 @@ interface GameContextType {
   loading: boolean;
   theme: AdventureTheme;
   ownedItems: string[];
+  interests: string[];
+saveInterests: (interests: string[]) => Promise<void>;
   equipped: EquippedGear;
   toggleQuest: (questId: number) => Promise<void>;
   addQuest: (
@@ -85,11 +87,49 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<AdventureTheme>("fantasy");
   const [ownedItems, setOwnedItems] = useState<string[]>([]);
   const [equipped, setEquipped] = useState<EquippedGear>(defaultEquipped);
-
+  const [interests, setInterests] = useState<string[]>([]);
   // Separate active quests from completed quest history.
   const activeQuests = quests.filter((quest) => !quest.completed);
   const completedQuests = quests.filter((quest) => quest.completed);
 
+  const saveInterests = async (newInterests: string[]) => {
+  const {
+    data: { session },
+    error: authError,
+  } = await supabase.auth.getSession();
+
+  if (authError || !session?.user) {
+    throw new Error("Please log in first.");
+  }
+
+  const allowedInterests = [
+    "Sports & Fitness",
+    "Gaming",
+    "Anime & Manga",
+    "Learning & Study",
+    "Creativity",
+    "Reading & Knowledge",
+    "Lifestyle & Habits",
+    "Technology & Career",
+  ];
+
+  const validInterests = [...new Set(newInterests)].filter(
+    (interest) => allowedInterests.includes(interest)
+  );
+
+  if (validInterests.length === 0) {
+    throw new Error("Please select at least one interest.");
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ interests: validInterests })
+    .eq("id", session.user.id);
+
+  if (error) throw error;
+
+  setInterests(validInterests);
+};
   // Restore purchased inventory and equipped gear from localStorage.
   useEffect(() => {
     try {
@@ -120,6 +160,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setPlayer(defaultPlayer);
         setQuests([]);
         setTheme("fantasy");
+        setInterests([]);
         return;
       }
 
@@ -130,7 +171,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       ] = await Promise.all([
         supabase
           .from("profiles")
-          .select("username, theme")
+          .select("username, theme, interests")
           .eq("id", user.id)
           .maybeSingle(),
 
@@ -166,6 +207,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       });
 
       setTheme(profile?.theme === "fantasy" ? "fantasy" : "fantasy");
+      setInterests(profile?.interests ?? []);
 
       setQuests(
         (tasks ?? []).map((task) => ({
@@ -496,6 +538,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         updateTheme,
         buyItem,
         equipItem,
+        interests,
+saveInterests,
       }}
     >
       {children}
