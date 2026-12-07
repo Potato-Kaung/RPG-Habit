@@ -58,7 +58,7 @@ interface GameContextType {
   loadPlayer: () => Promise<void>;
   updateTheme: (theme: AdventureTheme) => Promise<void>;
   buyItem: (itemId: string) => Promise<{ ok: boolean; message: string }>;
-  equipItem: (itemId: string) => void;
+  equipItem: (itemId: string) => Promise<void>;
 }
 
 const defaultPlayer: PlayerStats = {
@@ -132,7 +132,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setInterests(validInterests);
   };
 
-  // Restore purchased inventory and equipped gear from localStorage.
+  // Load initial cached inventory from localStorage before Supabase resolves.
   useEffect(() => {
     try {
       const savedOwned = localStorage.getItem("rpg_habit_owned_items");
@@ -144,7 +144,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Load the logged-in player's data.
+  // Load the logged-in player's data including cloud inventory & equipped gear.
   const loadPlayer = useCallback(async () => {
     setLoading(true);
 
@@ -163,6 +163,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setQuests([]);
         setTheme("fantasy");
         setInterests([]);
+        setOwnedItems([]);
+        setEquipped(defaultEquipped);
         return;
       }
 
@@ -179,7 +181,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         supabase
           .from("player_stats")
-          .select("xp, hp, player_level, gold")
+          .select("*")
           .eq("user_id", user.id)
           .single(),
 
@@ -210,6 +212,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
       setTheme(profile?.theme === "fantasy" ? "fantasy" : "fantasy");
       setInterests(profile?.interests ?? []);
+
+      // Sync cloud owned_items and equipped gear if columns exist on player_stats.
+      if (Array.isArray(stats.owned_items)) {
+        setOwnedItems(stats.owned_items);
+        localStorage.setItem(
+          "rpg_habit_owned_items",
+          JSON.stringify(stats.owned_items)
+        );
+      }
+
+      if (stats.equipped && typeof stats.equipped === "object") {
+        const mergedEquipped: EquippedGear = {
+          ...defaultEquipped,
+          ...(stats.equipped as Partial<EquippedGear>),
+        };
+        setEquipped(mergedEquipped);
+        localStorage.setItem(
+          "rpg_habit_equipped",
+          JSON.stringify(mergedEquipped)
+        );
+      }
 
       setQuests(
         (tasks ?? []).map((task) => ({
@@ -454,19 +477,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
-  // Equip an owned item by storing its item ID in its corresponding slot.
-  const equipItem = (itemId: string) => {
+  // Equip an owned item and persist the equipped slot to Supabase & localStorage.
+  const equipItem = async (itemId: string) => {
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) return;
 
-    setEquipped((prev) => {
-      const updated = { ...prev, [item.slot]: item.id };
-      localStorage.setItem("rpg_habit_equipped", JSON.stringify(updated));
-      return updated;
-    });
+    const updated: EquippedGear = { ...equipped, [item.slot]: item.id };
+    setEquipped(updated);
+    localStorage.setItem("rpg_habit_equipped", JSON.stringify(updated));
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (session?.user) {
+      const { error } = await supabase
+        .from("player_stats")
+        .update({ equipped: updated })
+        .eq("user_id", session.user.id);
+
+      if (error) {
+        console.warn(
+          "Equipped locally, but failed to sync to Supabase (run the SQL migration if not applied):",
+          error.message
+        );
+      }
+    }
   };
 
-  // Purchase an item using Gold and update Supabase player_stats.
+  // Purchase an item using Gold and sync gold, owned_items, and equipped to Supabase.
   const buyItem = async (
     itemId: string
   ): Promise<{ ok: boolean; message: string }> => {
@@ -478,7 +517,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const localizedName = item.text[language].name;
 
     if (ownedItems.includes(item.id)) {
-      equipItem(item.id);
+      await equipItem(item.id);
       return { ok: true, message: t("shop.equippedItem", { name: localizedName }) };
     }
 
@@ -502,10 +541,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     const newGold = player.gold - item.price;
+    const nextOwned = [...ownedItems, item.id];
+    const nextEquipped: EquippedGear = { ...equipped, [item.slot]: item.id };
 
     const { error: statsError } = await supabase
       .from("player_stats")
-      .update({ gold: newGold })
+      .update({
+        gold: newGold,
+        owned_items: nextOwned,
+        equipped: nextEquipped,
+      })
       .eq("user_id", session.user.id);
 
     if (statsError) {
@@ -514,13 +559,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     setPlayer((prev) => ({ ...prev, gold: newGold }));
-
-    const nextOwned = [...ownedItems, item.id];
     setOwnedItems(nextOwned);
+    setEquipped(nextEquipped);
     localStorage.setItem("rpg_habit_owned_items", JSON.stringify(nextOwned));
-
-    // Automatically equip the item upon purchase.
-    equipItem(item.id);
+    localStorage.setItem("rpg_habit_equipped", JSON.stringify(nextEquipped));
 
     return {
       ok: true,
