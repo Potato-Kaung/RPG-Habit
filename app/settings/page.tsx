@@ -170,7 +170,7 @@ export default function SettingsPage() {
           <Info className="text-slate-700" size={24} />
           <div>
             <h2 className="text-xl font-bold text-slate-900">{t("settings.about")}</h2>
-            <p className="text-sm text-gray-500">QuestForge · Version 0.1.0</p>
+            <p className="text-sm text-gray-500">QuestForge · Version 0.1.0 Last Shot</p>
           </div>
         </div>
       </section>
