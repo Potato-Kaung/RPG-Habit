@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Alegreya } from "next/font/google";
 import { GameProvider } from "./context/GameContext";
 import Navbar from "./components/Navbar";
 import { LanguageProvider } from "./context/LanguageContext";
+import QuestGuardian from "./components/Questguardian";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -45,9 +46,10 @@ export default function RootLayout({
       >
         <LanguageProvider>
           <GameProvider>
-            <Navbar />
-            <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
-          </GameProvider>
+  <Navbar />
+  <main className="mx-auto max-w-6xl p-6">{children}</main>
+  <QuestGuardian />
+</GameProvider>
         </LanguageProvider>
       </body>
     </html>

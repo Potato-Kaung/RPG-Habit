@@ -73,6 +73,175 @@ body {
   }
 }
 
+/* Magical Quest Guardian */
+
+/* Tiny flying Quest Guardian */
+.quest-fairy-button {
+  width: 54px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    left 4s cubic-bezier(0.22, 1, 0.36, 1),
+    top 4s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 8px rgba(190, 140, 255, 0.65));
+}
+
+.quest-fairy {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  animation: fairy-flight 4s ease-in-out infinite;
+}
+
+/* Translucent wings */
+.quest-wing {
+  position: absolute;
+  display: block;
+  border: 1px solid rgba(230, 215, 255, 0.95);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(220, 200, 255, 0.35),
+    rgba(150, 120, 255, 0.08)
+  );
+  box-shadow:
+    0 0 7px rgba(190, 160, 255, 0.65),
+    inset 0 0 5px rgba(220, 200, 255, 0.4);
+  transform-origin: bottom center;
+}
+
+.wing-left-top {
+  width: 19px;
+  height: 31px;
+  left: 4px;
+  top: 0;
+  border-radius: 90% 10% 70% 20%;
+  animation: wing-left 2.2s ease-in-out infinite;
+}
+
+.wing-right-top {
+  width: 19px;
+  height: 31px;
+  right: 4px;
+  top: 0;
+  border-radius: 10% 90% 20% 70%;
+  animation: wing-right 2.2s ease-in-out infinite;
+}
+
+.wing-left-bottom {
+  width: 16px;
+  height: 14px;
+  left: 5px;
+  bottom: 1px;
+  border-radius: 80% 15% 80% 20%;
+  transform: rotate(25deg);
+}
+
+.wing-right-bottom {
+  width: 16px;
+  height: 14px;
+  right: 5px;
+  bottom: 1px;
+  border-radius: 15% 80% 20% 80%;
+  transform: rotate(-25deg);
+}
+
+/* Magical glowing body */
+.quest-fairy-core {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  left: 16.5px;
+  top: 17px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 7px 4px white,
+    0 0 15px 8px rgba(205, 170, 255, 0.95),
+    0 0 25px 12px rgba(150, 100, 255, 0.5);
+  animation: fairy-glow 3s ease-in-out infinite;
+}
+
+.quest-fairy-sparkle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  color: white;
+  font-size: 11px;
+  text-shadow: 0 0 10px #c9a3ff;
+  animation: fairy-twinkle 2.5s ease-in-out infinite;
+}
+
+/* Gentle flying motion */
+@keyframes fairy-flight {
+  0%, 100% {
+    transform: translate(0, 0) rotate(-3deg);
+  }
+  25% {
+    transform: translate(3px, -4px) rotate(2deg);
+  }
+  50% {
+    transform: translate(0, -7px) rotate(4deg);
+  }
+  75% {
+    transform: translate(-3px, -3px) rotate(-2deg);
+  }
+}
+
+/* Wings repeatedly spread wide and fold back */
+@keyframes wing-left {
+  0%, 100% {
+    transform: rotate(-20deg) scaleX(0.65);
+  }
+  50% {
+    transform: rotate(-42deg) scaleX(1.3);
+  }
+}
+
+@keyframes wing-right {
+  0%, 100% {
+    transform: rotate(20deg) scaleX(0.65);
+  }
+  50% {
+    transform: rotate(42deg) scaleX(1.3);
+  }
+}
+
+@keyframes fairy-glow {
+  0%, 100% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes fairy-twinkle {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-fairy,
+  .quest-wing,
+  .quest-fairy-core,
+  .quest-fairy-sparkle {
+    animation: none;
+  }
+}
 
 /* Shared building blocks, so every page can use the same look. */
 @layer components {
