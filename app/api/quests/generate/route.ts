@@ -83,6 +83,8 @@ Return ONLY valid JSON with exactly these keys:
 Do not add Markdown or explanations outside the JSON.
 `;
 
+
+
 function clamp(
   value: unknown,
   min: number,
@@ -169,6 +171,112 @@ export async function POST(request: Request) {
 
     // Always use the language selected in the current request.
     outputLanguage = body.language === "ja" ? "ja" : "en";
+
+    // TRANSLATION MODE:
+    // Translate an existing pending suggestion without creating a new quest
+    // or changing its game values (difficulty, time, XP, or Gold).
+    if (body.translateQuest && typeof body.translateQuest === "object") {
+      const original = body.translateQuest as Record<string, unknown>;
+      const apiKey = process.env.GEMINI_API_KEY;
+
+      if (!apiKey) {
+        return NextResponse.json(
+          {
+            error:
+              outputLanguage === "ja"
+                ? "サーバーにGemini APIキーが設定されていません。"
+                : "GEMINI_API_KEY is not set on the server.",
+          },
+          { status: 500 }
+        );
+      }
+
+      const targetLanguage =
+        outputLanguage === "ja" ? "Japanese" : "English";
+
+      const ai = new GoogleGenAI({ apiKey });
+
+      const translationResponse = await ai.models.generateContent({
+        model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        contents: `
+Translate this existing real-life RPG quest into ${targetLanguage}.
+
+Translate ONLY the following user-facing text fields:
+- title
+- description
+- category
+- completionCondition
+
+Preserve the original meaning, activity, quantities, and instructions.
+Do not create a different quest or add/remove activities.
+Do not translate JSON keys.
+Do not change difficulty, estimatedMinutes, xpReward, or goldReward.
+
+Original quest:
+${JSON.stringify({
+  title: original.title ?? "",
+  description: original.description ?? "",
+  category: original.category ?? "General",
+  completionCondition: original.completionCondition ?? "",
+})}
+
+Return ONLY valid JSON with exactly these keys:
+{
+  "title": "",
+  "description": "",
+  "category": "",
+  "completionCondition": ""
+}
+`,
+        config: {
+          systemInstruction: `
+You are a precise quest translator.
+Translate naturally into ${targetLanguage}.
+All four returned text fields must be in ${targetLanguage}.
+Keep the original quest's meaning and measurable requirements unchanged.
+Return valid JSON only.
+`,
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
+      });
+
+      const translationText = (translationResponse.text ?? "")
+        .replace(/```json|```/g, "")
+        .trim();
+
+      if (!translationText) {
+        throw new Error("Gemini returned an empty translation.");
+      }
+
+      const translated = JSON.parse(translationText);
+
+      const translatedQuest = {
+        title: String(translated.title ?? original.title ?? "").trim().slice(0, 100),
+        description: String(
+          translated.description ?? original.description ?? ""
+        ).trim().slice(0, 300),
+        category: String(
+          translated.category ?? original.category ?? "General"
+        ).trim().slice(0, 30),
+        completionCondition: String(
+          translated.completionCondition ??
+            original.completionCondition ??
+            ""
+        ).trim().slice(0, 200),
+
+        // Preserve the original game mechanics exactly.
+        difficulty: original.difficulty,
+        estimatedMinutes: original.estimatedMinutes,
+        xpReward: original.xpReward,
+        goldReward: original.goldReward,
+      };
+
+      return NextResponse.json({
+        quest: translatedQuest,
+        generationMode: "TRANSLATION",
+      });
+    }
 
     const languageInstruction =
       outputLanguage === "ja"

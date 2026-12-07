@@ -2,7 +2,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import { Alegreya } from "next/font/google";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -110,6 +110,9 @@ export default function QuestsPage() {
   const [showHistory, setShowHistory] = useState(false);
 
   const [suggestion, setSuggestion] = useState<AIQuest | null>(null);
+  const [suggestionLanguage, setSuggestionLanguage] =
+    useState<"en" | "ja">(language);
+  const [translating, setTranslating] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [aiError, setAiError] = useState("");
@@ -117,6 +120,108 @@ export default function QuestsPage() {
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [savingInterests, setSavingInterests] = useState(false);
   const [interestError, setInterestError] = useState("");
+
+  // Keep an unaccepted AI suggestion in the currently selected language.
+  // Existing active/completed quests are intentionally left unchanged.
+  useEffect(() => {
+    if (!suggestion) {
+      setTranslating(false);
+      return;
+    }
+
+    if (suggestionLanguage === language) {
+      setTranslating(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function translatePendingSuggestion() {
+      setTranslating(true);
+      setAiError("");
+
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (sessionError || !session) {
+          throw new Error(
+            language === "ja" ? "先にログインしてください。" : "Please log in first."
+          );
+        }
+
+        const response = await fetch("/api/quests/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            language,
+            translateQuest: suggestion,
+          }),
+        });
+
+        const responseText = await response.text();
+        let data: APIResponse;
+
+        try {
+          data = JSON.parse(responseText) as APIResponse;
+        } catch {
+          throw new Error(
+            `The server returned an invalid response (${response.status}).`
+          );
+        }
+
+        if (!response.ok || !data.quest) {
+          throw new Error(
+            data.error || `Quest translation failed (${response.status}).`
+          );
+        }
+
+        if (
+          !data.quest.title ||
+          !data.quest.description ||
+          !data.quest.completionCondition
+        ) {
+          throw new Error(
+            language === "ja"
+              ? "クエストの翻訳が不完全です。もう一度お試しください。"
+              : "The quest translation was incomplete. Please try again."
+          );
+        }
+
+        if (!cancelled) {
+          setSuggestion(data.quest);
+          setSuggestionLanguage(language);
+        }
+      } catch (error) {
+        console.error("AI quest translation error:", error);
+
+        if (!cancelled) {
+          setAiError(
+            error instanceof Error
+              ? error.message
+              : language === "ja"
+                ? "クエストを翻訳できませんでした。"
+                : "Could not translate the quest."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setTranslating(false);
+        }
+      }
+    }
+
+    void translatePendingSuggestion();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language, suggestion, suggestionLanguage]);
 
   const slotsRemaining = Math.max(
     0,
@@ -222,7 +327,7 @@ export default function QuestsPage() {
           language,
         }),
       });
-
+      
       const responseText = await response.text();
 
       let data: APIResponse;
@@ -268,6 +373,7 @@ export default function QuestsPage() {
       }
 
       setSuggestion(quest);
+      setSuggestionLanguage(language);
     } catch (error) {
       console.error("AI quest generation error:", error);
 
@@ -565,6 +671,16 @@ export default function QuestsPage() {
         {suggestion && (
           <div className="mt-6 border-t border-white/15 pt-6">
 
+            {translating && (
+              <p
+                className="mb-3 text-sm text-[#e4b155]"
+                role="status"
+                aria-live="polite"
+              >
+                {language === "ja" ? "クエストを翻訳中..." : "Translating quest..."}
+              </p>
+            )}
+
             <p className="text-sm text-[#e4b155]">
               {suggestion.category}
             </p>
@@ -635,6 +751,7 @@ export default function QuestsPage() {
                 onClick={acceptAIQuest}
                 disabled={
                   accepting ||
+                  translating ||
                   activeQuests.length >= MAX_ACTIVE_QUESTS
                 }
                 className="rounded-md bg-[#c8932b] px-5 py-3 font-semibold text-[#17212b] transition hover:bg-[#d9a43a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4b155] disabled:opacity-50"
