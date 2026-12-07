@@ -47,7 +47,7 @@ interface GameContextType {
   theme: AdventureTheme;
   ownedItems: string[];
   interests: string[];
-saveInterests: (interests: string[]) => Promise<void>;
+  saveInterests: (interests: string[]) => Promise<void>;
   equipped: EquippedGear;
   toggleQuest: (questId: number) => Promise<void>;
   addQuest: (
@@ -71,16 +71,16 @@ const defaultPlayer: PlayerStats = {
 };
 
 const defaultEquipped: EquippedGear = {
-  weapon: "Wooden Sword",
-  shield: "Leather Armor",
-  accessory: "Lucky Ring",
-  boots: "Traveler Boots",
+  weapon: "default",
+  shield: "default",
+  accessory: "default",
+  boots: "default",
 };
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
 export function GameProvider({ children }: { children: ReactNode }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [quests, setQuests] = useState<Quest[]>([]);
   const [player, setPlayer] = useState<PlayerStats>(defaultPlayer);
   const [loading, setLoading] = useState(true);
@@ -88,48 +88,50 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [ownedItems, setOwnedItems] = useState<string[]>([]);
   const [equipped, setEquipped] = useState<EquippedGear>(defaultEquipped);
   const [interests, setInterests] = useState<string[]>([]);
+
   // Separate active quests from completed quest history.
   const activeQuests = quests.filter((quest) => !quest.completed);
   const completedQuests = quests.filter((quest) => quest.completed);
 
   const saveInterests = async (newInterests: string[]) => {
-  const {
-    data: { session },
-    error: authError,
-  } = await supabase.auth.getSession();
+    const {
+      data: { session },
+      error: authError,
+    } = await supabase.auth.getSession();
 
-  if (authError || !session?.user) {
-    throw new Error("Please log in first.");
-  }
+    if (authError || !session?.user) {
+      throw new Error("Please log in first.");
+    }
 
-  const allowedInterests = [
-    "Sports & Fitness",
-    "Gaming",
-    "Anime & Manga",
-    "Learning & Study",
-    "Creativity",
-    "Reading & Knowledge",
-    "Lifestyle & Habits",
-    "Technology & Career",
-  ];
+    const allowedInterests = [
+      "Sports & Fitness",
+      "Gaming",
+      "Anime & Manga",
+      "Learning & Study",
+      "Creativity",
+      "Reading & Knowledge",
+      "Lifestyle & Habits",
+      "Technology & Career",
+    ];
 
-  const validInterests = [...new Set(newInterests)].filter(
-    (interest) => allowedInterests.includes(interest)
-  );
+    const validInterests = [...new Set(newInterests)].filter((interest) =>
+      allowedInterests.includes(interest)
+    );
 
-  if (validInterests.length === 0) {
-    throw new Error("Please select at least one interest.");
-  }
+    if (validInterests.length === 0) {
+      throw new Error("Please select at least one interest.");
+    }
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ interests: validInterests })
-    .eq("id", session.user.id);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ interests: validInterests })
+      .eq("id", session.user.id);
 
-  if (error) throw error;
+    if (error) throw error;
 
-  setInterests(validInterests);
-};
+    setInterests(validInterests);
+  };
+
   // Restore purchased inventory and equipped gear from localStorage.
   useEffect(() => {
     try {
@@ -452,13 +454,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
-  // Equip an owned item into its corresponding slot.
+  // Equip an owned item by storing its item ID in its corresponding slot.
   const equipItem = (itemId: string) => {
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) return;
 
     setEquipped((prev) => {
-      const updated = { ...prev, [item.slot]: item.name };
+      const updated = { ...prev, [item.slot]: item.id };
       localStorage.setItem("rpg_habit_equipped", JSON.stringify(updated));
       return updated;
     });
@@ -473,15 +475,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return { ok: false, message: t("shop.itemNotFound") };
     }
 
+    const localizedName = item.text[language].name;
+
     if (ownedItems.includes(item.id)) {
       equipItem(item.id);
-      return { ok: true, message: t("shop.equippedItem", { name: item.name }) };
+      return { ok: true, message: t("shop.equippedItem", { name: localizedName }) };
     }
 
     if (player.gold < item.price) {
       return {
         ok: false,
-        message: t("shop.notEnoughDetails", { required: item.price, current: player.gold }),
+        message: t("shop.notEnoughDetails", {
+          required: item.price,
+          current: player.gold,
+        }),
       };
     }
 
@@ -517,7 +524,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     return {
       ok: true,
-      message: t("shop.purchasedEquipped", { name: item.name, price: item.price }),
+      message: t("shop.purchasedEquipped", {
+        name: localizedName,
+        price: item.price,
+      }),
     };
   };
 
@@ -539,7 +549,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         buyItem,
         equipItem,
         interests,
-saveInterests,
+        saveInterests,
       }}
     >
       {children}

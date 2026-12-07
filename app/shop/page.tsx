@@ -17,7 +17,7 @@ import { useLanguage } from "../context/LanguageContext";
 
 export default function ShopPage() {
   const { player, ownedItems, equipped, buyItem, equipItem } = useGame();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [selectedTab, setSelectedTab] = useState<"all" | EquipmentSlot>("all");
   const [feedback, setFeedback] = useState<{
     ok: boolean;
@@ -51,7 +51,9 @@ export default function ShopPage() {
       const target = SHOP_ITEMS.find((i) => i.id === itemId);
       setFeedback({
         ok: true,
-        message: t("shop.equippedItem", { name: target?.name ?? "item" }),
+        message: t("shop.equippedItem", {
+          name: target ? target.text[language].name : "item",
+        }),
       });
       return;
     }
@@ -69,9 +71,7 @@ export default function ShopPage() {
         <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl bg-slate-900 p-6 text-white shadow-lg md:flex-row md:items-center">
           <div>
             <h1 className="text-4xl font-bold">{t("shop.title")}</h1>
-            <p className="mt-2 text-gray-300">
-              {t("shop.subtitle")}
-            </p>
+            <p className="mt-2 text-gray-300">{t("shop.subtitle")}</p>
           </div>
 
           <div className="flex items-center gap-3 rounded-xl border border-yellow-500/40 bg-slate-800 px-5 py-3">
@@ -126,8 +126,12 @@ export default function ShopPage() {
         {/* Items Grid */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => {
+            const localized = item.text[language];
             const isOwned = ownedItems.includes(item.id);
-            const isEquipped = equipped[item.slot] === item.name;
+            const isEquipped =
+              equipped[item.slot] === item.id ||
+              equipped[item.slot] === item.text.en.name ||
+              equipped[item.slot] === item.text.ja.name;
             const canAfford = player.gold >= item.price;
 
             return (
@@ -151,16 +155,16 @@ export default function ShopPage() {
                   </div>
 
                   <h2 className="mt-4 text-xl font-bold text-slate-900">
-                    {item.name}
+                    {localized.name}
                   </h2>
 
                   <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-indigo-600">
                     <Sparkles className="h-4 w-4" />
-                    {item.bonusText}
+                    {localized.bonusText}
                   </p>
 
                   <p className="mt-3 text-sm text-gray-600">
-                    {item.description}
+                    {localized.description}
                   </p>
                 </div>
 

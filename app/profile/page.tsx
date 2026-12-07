@@ -15,10 +15,11 @@ import {
 import Image from "next/image";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
+import { getLocalizedGearName } from "@/lib/shopItems";
 
 export default function ProfilePage() {
   const { player, equipped } = useGame();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   // Mana isn't part of the core game system yet — kept as a static
   // placeholder until that feature actually exists.
@@ -93,31 +94,31 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* {t("profile.equipment")} */}
+        {/* Equipment */}
         <div className="mt-10">
           <h2 className="mb-5 text-2xl font-bold">{t("profile.equipment")}</h2>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
               <Sword className="text-red-500" />
-              {equipped.weapon}
+              {getLocalizedGearName("weapon", equipped.weapon, language)}
             </div>
             <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
               <Shield className="text-blue-500" />
-              {equipped.shield}
+              {getLocalizedGearName("shield", equipped.shield, language)}
             </div>
             <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
               <Gem className="text-purple-500" />
-              {equipped.accessory}
+              {getLocalizedGearName("accessory", equipped.accessory, language)}
             </div>
             <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
               <Footprints className="text-emerald-500" />
-              {equipped.boots}
+              {getLocalizedGearName("boots", equipped.boots, language)}
             </div>
           </div>
         </div>
 
-        {/* {t("profile.achievements")} */}
+        {/* Achievements */}
         <div className="mt-10">
           <h2 className="mb-5 text-2xl font-bold">{t("profile.achievements")}</h2>
 
