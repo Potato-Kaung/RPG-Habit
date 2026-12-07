@@ -129,7 +129,43 @@ function cleanInterests(value: unknown): string[] {
     ),
   ];
 }
+function isTemporaryGeminiError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
 
+  const candidate = error as { status?: unknown; message?: unknown };
+  const status = Number(candidate.status);
+  const message = String(candidate.message ?? error);
+
+  return (
+    status === 503 ||
+    message.includes("503") ||
+    message.includes("UNAVAILABLE")
+  );
+}
+
+async function generateWithRetry<T>(
+  generate: () => Promise<T>
+): Promise<T> {
+  const delays = [1500, 3000];
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await generate();
+    } catch (error) {
+      if (!isTemporaryGeminiError(error) || attempt >= delays.length) {
+        throw error;
+      }
+
+      console.warn(
+        `Gemini busy. Retrying (${attempt + 1}/${delays.length})...`
+      );
+
+      await new Promise(resolve =>
+        setTimeout(resolve, delays[attempt])
+      );
+    }
+  }
+}
 export async function POST(request: Request) {
   let outputLanguage: "en" | "ja" = "en";
 
@@ -408,7 +444,8 @@ Return only valid JSON.
     // 6. Generate quest with Gemini.
     const ai = new GoogleGenAI({ apiKey });
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry(() =>
+    ai.models.generateContent({
       model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
@@ -416,7 +453,8 @@ Return only valid JSON.
         responseMimeType: "application/json",
         temperature: 0.8,
       },
-    });
+      })
+    );
 
     // 7. Parse Gemini response.
     const responseText = (response.text ?? "")
@@ -477,21 +515,27 @@ Return only valid JSON.
     const message = error instanceof Error ? error.message : "";
 
     const isQuotaError =
-      message.includes("429") ||
-      message.includes("RESOURCE_EXHAUSTED");
+  message.includes("429") ||
+  message.includes("RESOURCE_EXHAUSTED");
+
+const isBusyError = isTemporaryGeminiError(error);
 
     const friendly =
-      outputLanguage === "ja"
-        ? isQuotaError
-          ? "現在、AIの無料利用上限に達しています。時間をおいて再度お試しください。"
-          : "クエストを生成できませんでした。もう一度お試しください。"
-        : isQuotaError
-          ? "The free AI limit has been reached for now. Please try again later."
-          : "Could not generate a quest. Please try again.";
+  outputLanguage === "ja"
+    ? isQuotaError
+      ? "AIの利用上限に達しました。時間をおいて再度お試しください。"
+      : isBusyError
+        ? "AIが混み合っています。少し待ってから再度お試しください。"
+        : "クエストを生成できませんでした。もう一度お試しください。"
+    : isQuotaError
+      ? "The AI usage limit has been reached. Please try again later."
+      : isBusyError
+        ? "The AI is still busy. Please wait a little and try again."
+        : "Could not generate a quest. Please try again.";
 
-    return NextResponse.json(
-      { error: friendly },
-      { status: 500 }
-    );
+return NextResponse.json(
+  { error: friendly },
+  { status: isQuotaError ? 429 : isBusyError ? 503 : 500 }
+);
   }
 }

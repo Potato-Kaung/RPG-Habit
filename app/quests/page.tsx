@@ -634,7 +634,24 @@ export default function QuestsPage() {
                 : "Interest-based quest generation"}
           </p>
         )}
+        {generating && (
+  <div
+    className="mt-5 flex items-center gap-3 rounded-md border border-[#e4b155]/30 bg-white/5 px-4 py-4 text-sm text-[#eef0ec]"
+    role="status"
+    aria-live="polite"
+  >
+    <span
+      aria-hidden="true"
+      className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[#e4b155]/30 border-t-[#e4b155]"
+    />
 
+    <span>
+      {language === "ja"
+        ? "Quest Masterがクエストを準備しています。AIが混み合っている場合は自動で再試行しますので、そのままお待ちください..."
+        : "Quest Master is preparing your quest. If the AI is busy, we'll automatically retry. Please wait..."}
+    </span>
+  </div>
+)}
         {!suggestion && (
           <button
             type="button"
