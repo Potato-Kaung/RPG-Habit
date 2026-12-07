@@ -14,7 +14,13 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
-
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  orientation: "portrait",
+};
 const alegreya = Alegreya({
   variable: "--font-alegreya",
   subsets: ["latin"],
