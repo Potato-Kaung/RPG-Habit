@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -10,6 +11,9 @@ import {
   Flame,
   BookOpen,
   Sparkles,
+  Coins,
+  Star,
+  User,
 } from "lucide-react";
 
 import Image from "next/image";
@@ -17,127 +21,291 @@ import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
 import { getLocalizedGearName } from "@/lib/shopItems";
 
+const pixelPanel =
+  "border-4 border-[#aaa5b8] bg-[#302a3d] shadow-[inset_0_0_0_2px_#171421,0_0_0_2px_#171421]";
+
+const statLabel =
+  "font-mono text-sm font-bold tracking-wide text-[#bd67f5] sm:text-base";
+
+const statValue =
+  "font-mono text-sm text-[#f5f0fa] sm:text-base";
+
 export default function ProfilePage() {
   const { player, equipped } = useGame();
   const { language, t } = useLanguage();
 
-  // Mana isn't part of the core game system yet — kept as a static
-  // placeholder until that feature actually exists.
+  // Placeholder until SP becomes a real game stat.
   const mana = 70;
 
+  const hpPercentage =
+    player.maxHp > 0
+      ? Math.min(100, Math.max(0, (player.hp / player.maxHp) * 100))
+      : 0;
+
   return (
-    <div>
-      {/* Header */}
-      <div className="mb-8 rounded-xl bg-slate-900 p-6 text-white shadow-lg">
-        <h1 className="text-4xl font-bold">{t("profile.title")}</h1>
-        <p className="mt-2 text-gray-300">{t("profile.subtitle")}</p>
-      </div>
+    <main className="mx-auto max-w-5xl pb-10 font-mono text-white">
+      {/* Main RPG frame */}
+      <div className="relative border-[5px] border-[#aaa5b8] bg-[#211d2c] p-3 shadow-[0_0_0_3px_#171421] sm:p-5">
 
-      <div className="rounded-xl bg-white p-8 shadow-lg">
-        {/* Character */}
-        <div className="flex flex-col items-center">
-          <div className="flex h-40 w-40 items-center justify-center rounded-xl border-4 border-slate-700 bg-slate-200">
-            <Image
-              src="/images/char_img.png"
-              alt={t("profile.heroAlt")}
-              width={180}
-              height={180}
-              className="pixelated"
-            />
+        {/* Decorative top line */}
+        <div className="mb-4 flex items-center justify-between border-b-2 border-[#756b82] pb-3">
+          <div>
+            <p className="text-[10px] tracking-[0.3em] text-[#bd67f5]">
+              QUESTFORGE
+            </p>
+            <h1 className="text-xl font-black tracking-wider sm:text-3xl">
+              {t("profile.title").toUpperCase()}
+            </h1>
           </div>
 
-          <h2 className="mt-5 text-3xl font-bold">{player.playerName}</h2>
-          <p className="text-gray-500">{t("profile.beginner")}</p>
-
-          <div className="mt-3 rounded-full bg-blue-600 px-5 py-2 font-bold text-white">
-            {t("quests.level", { level: player.level })}
+          <div className="border-2 border-[#aaa5b8] bg-[#393044] px-3 py-2 text-right">
+            <p className="text-[9px] text-[#bd67f5]">PLAYER LEVEL</p>
+            <p className="text-xl font-bold text-white">
+              {player.level}
+            </p>
           </div>
         </div>
 
-        {/* HP */}
-        <div className="mt-10">
-          <div className="mb-2 flex justify-between">
-            <div className="flex items-center gap-2">
-              <Heart className="text-red-500" />
-              {t("common.hp")}
+        {/* Character and status */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[0.9fr_1.1fr]">
+
+          {/* Character portrait */}
+          <section className={`${pixelPanel} p-3`}>
+            <div className="mb-2 flex items-center justify-between border-b-2 border-[#756b82] pb-2">
+              <span className="text-xs font-bold tracking-widest text-[#bd67f5]">
+                CHARACTER
+              </span>
+              <User size={16} className="text-[#bd67f5]" />
             </div>
-            <span>
-              {player.hp}/{player.maxHp}
-            </span>
-          </div>
 
-          <div className="h-5 rounded-full bg-gray-300">
-            <div
-              className="h-5 rounded-full bg-red-500 transition-all"
-              style={{
-                width: `${Math.min(100, Math.round((player.hp / player.maxHp) * 100))}%`,
-              }}
-            />
-          </div>
-        </div>
+            <div className="relative mx-auto flex min-h-[280px] items-center justify-center overflow-hidden bg-[#393044] sm:min-h-[350px]">
+              <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(#aaa5b8_1px,transparent_1px),linear-gradient(90deg,#aaa5b8_1px,transparent_1px)] [background-size:20px_20px]" />
 
-        {/* Mana */}
-        <div className="mt-6">
-          <div className="mb-2 flex justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="text-blue-500" />
-              {t("profile.mana")}
+              <Image
+                src="/images/char_img.png"
+                alt={t("profile.heroAlt")}
+                width={320}
+                height={380}
+                priority
+                className="relative z-10 h-auto max-h-[340px] w-auto max-w-full object-contain pixelated"
+              />
             </div>
-            <span>{mana}/100</span>
-          </div>
 
-          <div className="h-5 rounded-full bg-gray-300">
-            <div
-              className="h-5 rounded-full bg-blue-500 transition-all"
-              style={{ width: `${mana}%` }}
-            />
-          </div>
+            <div className="mt-3 border-2 border-[#756b82] bg-[#211d2c] p-3 text-center">
+              <h2 className="break-words text-xl font-bold tracking-wide text-white sm:text-2xl">
+                {player.playerName}
+              </h2>
+              <p className="mt-1 text-xs text-[#bd67f5]">
+                {t("profile.beginner")}
+              </p>
+            </div>
+          </section>
+
+          {/* Player status */}
+          <section className="flex flex-col gap-4">
+
+            {/* Main stats */}
+            <div className={`${pixelPanel} flex-1 p-4`}>
+              <div className="mb-4 border-b-2 border-[#756b82] pb-2">
+                <span className="text-xs font-bold tracking-widest text-[#bd67f5]">
+                  STATUS
+                </span>
+              </div>
+
+              <div className="grid grid-cols-[65px_1fr] gap-y-4 sm:grid-cols-[85px_1fr]">
+                <span className={statLabel}>LEVEL</span>
+                <span className={statValue}>{player.level}</span>
+
+                <span className={statLabel}>HP</span>
+                <span className={statValue}>
+                  {player.hp}/{player.maxHp}
+                </span>
+
+                <span className={statLabel}>SP</span>
+                <span className={statValue}>{mana}/100</span>
+
+                <span className={statLabel}>XP</span>
+                <span className={statValue}>{player.xp}</span>
+
+                <span className={statLabel}>GOLD</span>
+                <span className={statValue}>{player.gold} G</span>
+              </div>
+
+              {/* HP bar */}
+              <div className="mt-6">
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 text-red-400">
+                    <Heart size={14} />
+                    {t("common.hp")}
+                  </span>
+                  <span>{Math.round(hpPercentage)}%</span>
+                </div>
+
+                <div className="h-4 border-2 border-[#aaa5b8] bg-[#171421] p-[2px]">
+                  <div
+                    className="h-full bg-gradient-to-r from-red-800 to-red-400 transition-all"
+                    style={{ width: `${hpPercentage}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* SP bar */}
+              <div className="mt-4">
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 text-blue-400">
+                    <Sparkles size={14} />
+                    {t("profile.mana")}
+                  </span>
+                  <span>{mana}/100</span>
+                </div>
+
+                <div className="h-4 border-2 border-[#aaa5b8] bg-[#171421] p-[2px]">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-800 to-blue-400"
+                    style={{ width: `${mana}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Quick status */}
+            <div className={`${pixelPanel} p-4`}>
+              <h3 className="mb-3 border-b-2 border-[#756b82] pb-2 text-xs font-bold tracking-widest text-[#bd67f5]">
+                ADVENTURER RECORD
+              </h3>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center gap-2 bg-[#393044] p-3">
+                  <Star className="shrink-0 text-yellow-400" size={19} />
+                  <div>
+                    <p className="text-[10px] text-gray-400">LEVEL</p>
+                    <p className="font-bold">{player.level}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 bg-[#393044] p-3">
+                  <Coins className="shrink-0 text-yellow-400" size={19} />
+                  <div>
+                    <p className="text-[10px] text-gray-400">GOLD</p>
+                    <p className="font-bold">{player.gold}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
         {/* Equipment */}
-        <div className="mt-10">
-          <h2 className="mb-5 text-2xl font-bold">{t("profile.equipment")}</h2>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
-              <Sword className="text-red-500" />
-              {getLocalizedGearName("weapon", equipped.weapon, language)}
-            </div>
-            <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
-              <Shield className="text-blue-500" />
-              {getLocalizedGearName("shield", equipped.shield, language)}
-            </div>
-            <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
-              <Gem className="text-purple-500" />
-              {getLocalizedGearName("accessory", equipped.accessory, language)}
-            </div>
-            <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-4 font-semibold">
-              <Footprints className="text-emerald-500" />
-              {getLocalizedGearName("boots", equipped.boots, language)}
-            </div>
+        <section className={`${pixelPanel} mt-4 p-4`}>
+          <div className="mb-4 flex items-center justify-between border-b-2 border-[#756b82] pb-2">
+            <h2 className="text-xs font-bold tracking-widest text-[#bd67f5]">
+              {t("profile.equipment").toUpperCase()}
+            </h2>
+            <Shield size={18} className="text-[#bd67f5]" />
           </div>
-        </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                name: getLocalizedGearName("weapon", equipped.weapon, language),
+                label: "WEAPON",
+                icon: Sword,
+                color: "text-red-400",
+              },
+              {
+                name: getLocalizedGearName("shield", equipped.shield, language),
+                label: "ARMOR",
+                icon: Shield,
+                color: "text-blue-400",
+              },
+              {
+                name: getLocalizedGearName("accessory", equipped.accessory, language),
+                label: "ACCESSORY",
+                icon: Gem,
+                color: "text-purple-400",
+              },
+              {
+                name: getLocalizedGearName("boots", equipped.boots, language),
+                label: "BOOTS",
+                icon: Footprints,
+                color: "text-emerald-400",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <div
+                  key={item.label}
+                  className="flex min-w-0 items-center gap-3 border-2 border-[#756b82] bg-[#393044] p-3"
+                >
+                  <Icon className={item.color} size={22} />
+                  <div className="min-w-0">
+                    <p className="text-[10px] tracking-widest text-[#bd67f5]">
+                      {item.label}
+                    </p>
+                    <p className="break-words text-sm font-bold text-white">
+                      {item.name}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Achievements */}
-        <div className="mt-10">
-          <h2 className="mb-5 text-2xl font-bold">{t("profile.achievements")}</h2>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-lg bg-yellow-100 p-5 text-center">
-              <Trophy className="mx-auto mb-2 text-yellow-600" />
-              <h3 className="font-bold">{t("profile.firstQuest")}</h3>
-            </div>
-            <div className="rounded-lg bg-orange-100 p-5 text-center">
-              <Flame className="mx-auto mb-2 text-orange-600" />
-              <h3 className="font-bold">{t("profile.streak")}</h3>
-            </div>
-            <div className="rounded-lg bg-blue-100 p-5 text-center">
-              <BookOpen className="mx-auto mb-2 text-blue-600" />
-              <h3 className="font-bold">{t("profile.studyMaster")}</h3>
-            </div>
+        <section className={`${pixelPanel} mt-4 p-4`}>
+          <div className="mb-4 flex items-center justify-between border-b-2 border-[#756b82] pb-2">
+            <h2 className="text-xs font-bold tracking-widest text-[#bd67f5]">
+              {t("profile.achievements").toUpperCase()}
+            </h2>
+            <Trophy size={18} className="text-yellow-400" />
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              {
+                icon: Trophy,
+                title: t("profile.firstQuest"),
+                color: "text-yellow-400",
+              },
+              {
+                icon: Flame,
+                title: t("profile.streak"),
+                color: "text-orange-400",
+              },
+              {
+                icon: BookOpen,
+                title: t("profile.studyMaster"),
+                color: "text-blue-400",
+              },
+            ].map((achievement, index) => {
+              const Icon = achievement.icon;
+
+              return (
+                <div
+                  key={index}
+                  className="border-2 border-[#756b82] bg-[#393044] p-4 text-center"
+                >
+                  <Icon
+                    size={27}
+                    className={`mx-auto mb-3 ${achievement.color}`}
+                  />
+                  <h3 className="text-xs font-bold text-white">
+                    {achievement.title}
+                  </h3>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Footer */}
+        <div className="mt-4 flex justify-between border-t-2 border-[#756b82] pt-3 text-[9px] tracking-widest text-[#aaa5b8]">
+          <span>QUESTFORGE RPG SYSTEM</span>
+          <span>CHARACTER STATUS</span>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
