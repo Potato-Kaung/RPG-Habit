@@ -82,6 +82,7 @@ export default function Navbar() {
     ...(!checking && loggedIn ? [
       { href: "/dashboard", label: t("nav.dashboard") },
       { href: "/quests", label: t("nav.quests") },
+      { href: "/dungeon", label: language === "ja" ? "ダンジョン" : "Dungeon" },
       { href: "/shop", label: t("nav.shop") },
       { href: "/profile", label: t("nav.profile") },
       { href: "/settings", label: t("nav.settings") },
