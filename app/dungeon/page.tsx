@@ -12,7 +12,8 @@ type Enemy = {
   japaneseName: string;
   title: string;
   japaneseTitle: string;
-  icon: string;
+  
+  image: string;
   hp: number;
   attack: number;
   xp: number;
@@ -24,14 +25,23 @@ type Progress = { cleared: string[] };
 type Battle = { enemy: Enemy; hp: number; enemyHp: number; defending: boolean; potionUsed: boolean; phase: "player" | "enemy"; log: string[] };
 
 const ENEMIES: Enemy[] = [
-  { id: "slime", name: "Cave Slime", japaneseName: "洞窟スライム", title: "The lurking ooze", japaneseTitle: "潜む粘体", icon: "🟢", hp: 42, attack: 9, xp: 20, gold: 8 },
-  { id: "skeleton", name: "Lost Skeleton", japaneseName: "迷いの骸骨", title: "Bones of the forgotten", japaneseTitle: "忘れられた骨", icon: "💀", hp: 58, attack: 12, xp: 25, gold: 10 },
-  { id: "wolf", name: "Shadow Wolf", japaneseName: "影のオオカミ", title: "Hunter in the dark", japaneseTitle: "闇の狩人", icon: "🐺", hp: 72, attack: 15, xp: 30, gold: 12 },
-  { id: "knight", name: "Cursed Knight", japaneseName: "呪われた騎士", title: "The sealed guardian", japaneseTitle: "封印された守護者", icon: "🛡️", hp: 90, attack: 18, xp: 40, gold: 16 },
-  { id: "dragon", name: "Abyss Dragon", japaneseName: "深淵のドラゴン", title: "Lord of the dungeon", japaneseTitle: "ダンジョンの支配者", icon: "🐉", hp: 180, attack: 24, xp: 100, gold: 50, boss: true },
+  { id: "slime", name: "Cave Slime", japaneseName: "洞窟スライム", title: "The lurking ooze", japaneseTitle: "潜む粘体",image: "/images/monster/slim.png", hp: 42, attack: 9, xp: 20, gold: 8 },
+  { id: "skeleton", name: "Lost Skeleton", japaneseName: "迷いの骸骨", title: "Bones of the forgotten", japaneseTitle: "忘れられた骨",image: "/images/monster/skeleton.png", hp: 58, attack: 12, xp: 25, gold: 10 },
+  { id: "wolf", name: "Shadow Wolf", japaneseName: "影のオオカミ", title: "Hunter in the dark", japaneseTitle: "闇の狩人", image: "/images/monster/wolf.png", hp: 72, attack: 15, xp: 30, gold: 12 },
+  { id: "knight", name: "Cursed Knight", japaneseName: "呪われた騎士", title: "The sealed guardian", japaneseTitle: "封印された守護者",  image: "/images/monster/knight.png", hp: 90, attack: 18, xp: 40, gold: 16 },
+  { id: "dragon", name: "Abyss Dragon", japaneseName: "深淵のドラゴン", title: "Lord of the dungeon", japaneseTitle: "ダンジョンの支配者", image: "/images/monster/dragon.png", hp: 180, attack: 24, xp: 100, gold: 50, boss: true },
 ];
 
 const STORAGE_KEY = "questforge_dungeon_v1";
+
+// Change one entry to resize only that monster. Keep Tailwind size classes here.
+const ENEMY_IMAGE_SIZE: Record<string, string> = {
+  slime: "h-66 w-66 sm:h-74 sm:w-74",
+  skeleton: "h-56 w-56 sm:h-64 sm:w-64",
+  wolf: "h-56 w-56 sm:h-64 sm:w-64",
+  knight: "h-56 w-56 sm:h-64 sm:w-64",
+  dragon: "h-78 w-78 sm:h-76 sm:w-76",
+};
 
 export default function DungeonPage() {
   const { player } = useGame();
@@ -137,11 +147,15 @@ export default function DungeonPage() {
             <span className="font-mono text-xs tracking-[0.2em] text-[#e8c477]">{battle.enemy.boss ? "FINAL ENCOUNTER" : "ENCOUNTER"}</span>
             <span className="font-mono text-xs text-[#c5cdd2]">{ja ? "戦闘中" : "TURN-BASED BATTLE"}</span>
           </div>
-          <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_65%,#48505a_0%,#242e39_45%,#111820_100%)] px-5 py-8">
+          <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_65%,#48505a_0%,#242e39_45%,#111820_100%)] px-3 py-2">
             <div className="absolute inset-x-0 bottom-10 h-8 border-y border-white/10 bg-black/20" />
             <div className="relative z-10 text-center">
-              <div className={`select-none drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)] ${battle.enemy.boss ? "text-8xl sm:text-9xl" : "text-7xl sm:text-8xl"}`} aria-label={ja ? battle.enemy.japaneseName : battle.enemy.name}>{battle.enemy.icon}</div>
-              <div className="mt-5 font-display text-xl font-bold tracking-wide sm:text-2xl">{ja ? battle.enemy.japaneseName : battle.enemy.name}</div>
+              <img
+                src={battle.enemy.image}
+                alt={ja ? battle.enemy.japaneseName : battle.enemy.name}
+                className={`mx-auto select-none object-contain drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)] ${ENEMY_IMAGE_SIZE[battle.enemy.id] ?? "h-56 w-56 sm:h-64 sm:w-64"}`}
+              />
+              <div className="mt-1 font-display text-xl font-bold tracking-wide sm:text-2xl">{ja ? battle.enemy.japaneseName : battle.enemy.name}</div>
               <div className="mt-1 text-xs tracking-widest text-[#c1cbd2]">{ja ? battle.enemy.japaneseTitle : battle.enemy.title}</div>
             </div>
             <div className="absolute left-4 top-4 flex items-center gap-2 rounded border border-white/15 bg-black/35 px-3 py-2 text-xs"><Skull size={15} />{ja ? "敵のみ表示" : "ENEMY ENCOUNTER"}</div>
