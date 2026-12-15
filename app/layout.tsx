@@ -13,6 +13,7 @@ import { LanguageProvider } from "./context/LanguageContext";
 import Navbar from "./components/Navbar";
 import QuestGuardian from "./components/Questguardian";
 import "./globals.css";
+import PreLoad from "./components/PreLoad";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -77,6 +78,7 @@ export default function RootLayout({
       >
         <LanguageProvider>
           <GameProvider>
+            <PreLoad />
             <Navbar />
 
             <main className="mx-auto max-w-6xl p-6">

@@ -20,7 +20,6 @@ import Image from "next/image";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
 import { getLocalizedGearName } from "@/lib/shopItems";
-import type { ReactNode } from "react";
 
 const pixelPanel =
   "border-4 border-[#aaa5b8] bg-[#302a3d] shadow-[inset_0_0_0_2px_#171421,0_0_0_2px_#171421]";
@@ -39,74 +38,6 @@ export default function ProfilePage() {
           Math.max(0, (player.hp / player.maxHp) * 100)
         )
       : 0;
-type RpgMeterProps = {
-  label: string;
-  value: number;
-  max: number;
-  icon: ReactNode;
-  variant: "hp" | "xp";
-};
-
-function RpgMeter({
-  label,
-  value,
-  max,
-  icon,
-  variant,
-}: RpgMeterProps) {
-  const safeMax = Math.max(1, max);
-  const safeValue = Math.min(safeMax, Math.max(0, value));
-
-  const filledSegments = Math.round(
-    (safeValue / safeMax) * 20
-  );
-
-  const activeColor =
-    variant === "hp"
-      ? "border-[#ffaaa3] bg-gradient-to-b from-[#ff817c] via-[#df334d] to-[#94172f]"
-      : "border-[#a4edff] bg-gradient-to-b from-[#a4faff] via-[#35bfe9] to-[#1766b8]";
-
-  const labelColor =
-    variant === "hp" ? "text-red-300" : "text-cyan-300";
-
-  return (
-    <div className="space-y-2">
-      {/* Meter label */}
-      <div className="flex items-center justify-between">
-        <div
-          className={`flex items-center gap-2 text-lg font-bold ${labelColor}`}
-        >
-          {icon}
-          <span>{label}</span>
-        </div>
-
-        <span className="text-lg font-bold tracking-wider text-white">
-          {safeValue} / {safeMax}
-        </span>
-      </div>
-
-      {/* Metallic meter frame */}
-      <div className="border-2 border-[#c2b18d] bg-[#6d604c] p-[3px] shadow-[0_0_0_2px_#100d18,0_3px_0_2px_#100d18]">
-        <div className="flex gap-[3px] border border-[#51465d] bg-[#100d18] p-[4px]">
-          {Array.from({ length: 20 }, (_, index) => {
-            const filled = index < filledSegments;
-
-            return (
-              <div
-                key={index}
-                className={`h-4 min-w-0 flex-1 border ${
-                  filled
-                    ? activeColor
-                    : "border-[#393141] bg-[#211b2a]"
-                }`}
-              />
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
   // Pixel RPG font with Japanese system-font fallback.
   const bodyFont = {
     fontFamily:

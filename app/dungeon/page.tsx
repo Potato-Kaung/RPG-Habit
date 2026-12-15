@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Shield, Swords, FlaskConical, DoorOpen, Crown, Skull, Check, Lock, RotateCcw } from "lucide-react";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -37,10 +38,10 @@ const STORAGE_KEY = "questforge_dungeon_v1";
 // Change one entry to resize only that monster. Keep Tailwind size classes here.
 const ENEMY_IMAGE_SIZE: Record<string, string> = {
   slime: "h-66 w-66 sm:h-74 sm:w-74",
-  skeleton: "h-56 w-56 sm:h-64 sm:w-64",
-  wolf: "h-56 w-56 sm:h-64 sm:w-64",
-  knight: "h-56 w-56 sm:h-64 sm:w-64",
-  dragon: "h-78 w-78 sm:h-76 sm:w-76",
+  skeleton: "h-66 w-66 sm:h-64 sm:w-64",
+  wolf: "h-66 w-66 sm:h-64 sm:w-64",
+  knight: "h-66 w-66 sm:h-84 sm:w-84",
+  dragon: "h-68 w-68 sm:h-96 sm:w-96",
 };
 
 export default function DungeonPage() {
@@ -147,12 +148,20 @@ export default function DungeonPage() {
             <span className="font-mono text-xs tracking-[0.2em] text-[#e8c477]">{battle.enemy.boss ? "FINAL ENCOUNTER" : "ENCOUNTER"}</span>
             <span className="font-mono text-xs text-[#c5cdd2]">{ja ? "戦闘中" : "TURN-BASED BATTLE"}</span>
           </div>
-          <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_65%,#48505a_0%,#242e39_45%,#111820_100%)] px-3 py-2">
+          <div
+                className="relative flex min-h-[380px] sm:min-h-[440px] flex-col items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat px-2 py-3"
+            style={{
+              backgroundImage:
+                  "linear-gradient(rgba(0,0,0,0.18), rgba(0,0,0,0.18)), url('/images/background/background.jpg')",
+  }}
+>
             <div className="absolute inset-x-0 bottom-10 h-8 border-y border-white/10 bg-black/20" />
-            <div className="relative z-10 text-center">
-              <img
+            <div className="relative z-10 mt-36 text-center">
+              <Image
                 src={battle.enemy.image}
                 alt={ja ? battle.enemy.japaneseName : battle.enemy.name}
+                width={256}
+                height={256}
                 className={`mx-auto select-none object-contain drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)] ${ENEMY_IMAGE_SIZE[battle.enemy.id] ?? "h-56 w-56 sm:h-64 sm:w-64"}`}
               />
               <div className="mt-1 font-display text-xl font-bold tracking-wide sm:text-2xl">{ja ? battle.enemy.japaneseName : battle.enemy.name}</div>

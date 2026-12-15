@@ -162,7 +162,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "en" || saved === "ja") setLanguageState(saved);
+    const savedLanguage = saved === "en" || saved === "ja" ? saved : null;
+    const restore = savedLanguage
+      ? window.setTimeout(() => setLanguageState(savedLanguage), 0)
+      : undefined;
 
     let alive = true;
     const loadProfileLanguage = async () => {
@@ -191,6 +194,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       alive = false;
+      if (restore !== undefined) window.clearTimeout(restore);
       subscription.unsubscribe();
     };
   }, []);

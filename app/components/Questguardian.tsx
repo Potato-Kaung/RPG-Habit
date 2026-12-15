@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useGame } from "../context/GameContext";
 
@@ -52,7 +52,10 @@ export default function QuestGuardian() {
 
   // Restore the player's mute preference.
   useEffect(() => {
-    setMuted(localStorage.getItem("questguardian_muted") === "true");
+    const restore = window.setTimeout(() => {
+      setMuted(localStorage.getItem("questguardian_muted") === "true");
+    }, 0);
+    return () => window.clearTimeout(restore);
   }, []);
 
   // Move fairy to a different corner every 60 seconds.
@@ -98,7 +101,7 @@ export default function QuestGuardian() {
     return () => clearInterval(interval);
   }, [loggedIn]);
 
-  function createMessage() {
+  const createMessage = useCallback(() => {
     const activeCount = activeQuests.length;
     const completedCount = completedQuests.length;
     const nextQuest = activeQuests[0]?.title;
@@ -137,9 +140,9 @@ export default function QuestGuardian() {
 
     lastMessage.current = next;
     return next;
-  }
+  }, [activeQuests, completedQuests, language, player.level, player.xp]);
 
-  function showMessage() {
+  const showMessage = useCallback(() => {
     if (muted || !loggedIn || loading) return;
 
     setMessage(createMessage());
@@ -150,7 +153,7 @@ export default function QuestGuardian() {
     hideTimer.current = setTimeout(() => {
       setVisible(false);
     }, 15000);
-  }
+  }, [createMessage, loading, loggedIn, muted]);
 
   // First greeting, then a new message every minute.
   useEffect(() => {
@@ -165,16 +168,7 @@ export default function QuestGuardian() {
 
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
-  }, [
-    loggedIn,
-    loading,
-    muted,
-    player.level,
-    player.xp,
-    activeQuests.length,
-    completedQuests.length,
-    language,
-  ]);
+  }, [showMessage, loggedIn, loading, muted]);
 
   function toggleMute() {
     const next = !muted;
