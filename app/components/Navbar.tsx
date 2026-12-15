@@ -7,6 +7,7 @@ import { Coins, Menu, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
+import Image from "next/image";
 
 export default function Navbar() {
   const router = useRouter();
@@ -105,10 +106,17 @@ export default function Navbar() {
 
   return (
     <nav className="border-b-2 border-gold bg-ink text-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <Link href="/" className="font-display text-2xl font-bold">
-          QuestForge
-        </Link>
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-2">
+        <Link href="/" aria-label="QuestForge home">
+  <Image
+    src="/images/background/logo.png"
+    alt="QuestForge"
+    width={130}
+    height={68}
+    className="h-14 -ml-10 w-auto"
+    priority
+  />
+</Link>
 
         {/* Desktop */}
         <div className="hidden items-center gap-7 md:flex">
