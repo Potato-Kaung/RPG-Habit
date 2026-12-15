@@ -113,7 +113,7 @@ export default function Navbar() {
     alt="QuestForge"
     width={130}
     height={68}
-    className="h-14 -ml-10 w-auto"
+    className="h-14 -ml-6 w-auto"
     priority
   />
 </Link>
