@@ -6,22 +6,26 @@ import Image from "next/image";
 
 export default function LoadingScreen() {
   const [visible, setVisible] = useState(true);
+  const [logoLoaded, setLogoLoaded] = useState(false);
+  const [logoError, setLogoError] = useState(false);
   const [exiting, setExiting] = useState(false);
 
   useEffect(() => {
+    if (!logoLoaded) return;
+
     const exitTimer = setTimeout(() => {
       setExiting(true);
-    }, 2200);
+    }, 1500);
 
     const removeTimer = setTimeout(() => {
       setVisible(false);
-    }, 2900);
+    }, 2200);
 
     return () => {
       clearTimeout(exitTimer);
       clearTimeout(removeTimer);
     };
-  }, []);
+  }, [logoLoaded]);
 
   if (!visible) return null;
 
@@ -33,55 +37,66 @@ export default function LoadingScreen() {
           : "opacity-100 scale-100"
       }`}
     >
-      {/* Background atmosphere */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#293747_0%,#17212b_55%,#0d141d_100%)]" />
 
-      <div className="absolute inset-0 opacity-20 bg-[linear-gradient(90deg,transparent_49%,#d5ae5d_50%,transparent_51%)] bg-[length:40px_40px]" />
-
       {/* Logo */}
-      <div className="relative z-10 animate-[logoReveal_1s_ease-out_both]">
-        <Image
-          src="/images/background/logo.png"
-          alt="QuestForge"
-          width={700}
-          height={220}
-          priority
-          className="h-auto w-[85vw] max-w-[520px] object-contain drop-shadow-[0_0_25px_rgba(222,177,91,0.35)]"
-        />
-      </div>
+      <div className="relative z-10 flex min-h-[120px] w-full items-center justify-center">
+  {!logoLoaded && !logoError && (
+    <div className="font-mono text-xs tracking-[0.25em] text-[#d8b66f] animate-pulse">
+      SUMMONING QUESTFORGE...
+    </div>
+  )}
 
-      {/* Loading section */}
+  {logoError && (
+    <div className="font-display text-3xl font-bold text-[#e4b75e] animate-[logoFloat_3.5s_ease-in-out_infinite]">
+      QUESTFORGE
+    </div>
+  )}
+
+  <Image
+    src="/images/background/logo.png"
+    alt="QuestForge"
+    width={700}
+    height={220}
+    priority
+    onLoad={() => setLogoLoaded(true)}
+    onError={() => {
+      setLogoError(true);
+      setLogoLoaded(true);
+    }}
+    className={`absolute h-auto w-[85vw] max-w-[520px] object-contain drop-shadow-[0_0_25px_rgba(222,177,91,0.35)] transition-opacity duration-700 ${
+      logoLoaded
+        ? "opacity-100 animate-[logoFloat_3.5s_ease-in-out_infinite]"
+        : "opacity-0"
+    }`}
+  />
+</div>
+
+      {/* Loading bar */}
       <div className="relative z-10 mt-12 w-[260px] max-w-[75vw]">
-
-        <div className="mb-3 flex items-center justify-between font-mono text-[10px] tracking-[0.25em] text-[#d8b66f]">
+        <div className="mb-3 flex justify-between font-mono text-[10px] tracking-[0.25em] text-[#d8b66f]">
           <span>LOADING ADVENTURE</span>
           <span className="animate-pulse">✦</span>
         </div>
 
-        {/* Metallic loading frame */}
         <div className="relative h-5 overflow-hidden border-2 border-[#9e783b] bg-[#101820] p-[3px] shadow-[0_0_15px_rgba(214,166,76,0.15)]">
-
-          {/* Segmented progress */}
           <div className="flex h-full gap-[3px]">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((item) => (
+            {Array.from({ length: 12 }).map((_, index) => (
               <div
-                key={item}
+                key={index}
                 className="h-full flex-1 animate-[segmentFill_1.8s_ease-in-out_infinite]"
-                style={{
-                  animationDelay: `${item * 0.12}s`,
-                }}
+                style={{ animationDelay: `${index * 0.12}s` }}
               >
                 <div className="h-full bg-gradient-to-b from-[#ffe6a0] via-[#d7a747] to-[#8e5e25]" />
               </div>
             ))}
           </div>
 
-          {/* Moving shine */}
           <div className="absolute inset-y-0 w-10 bg-gradient-to-r from-transparent via-white/50 to-transparent animate-[shimmer_1.4s_linear_infinite]" />
         </div>
 
         <div className="mt-3 text-center font-mono text-[10px] tracking-[0.3em] text-[#9baab5]">
-          PREPARING YOUR WORLD...
+          {logoLoaded ? "PREPARING YOUR WORLD..." : "LOADING GAME ASSETS..."}
         </div>
       </div>
 
@@ -90,17 +105,6 @@ export default function LoadingScreen() {
       </div>
 
       <style jsx>{`
-        @keyframes logoReveal {
-          from {
-            opacity: 0;
-            transform: translateY(25px) scale(0.88);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
         @keyframes segmentFill {
           0%, 100% {
             opacity: 0.35;
@@ -120,6 +124,14 @@ export default function LoadingScreen() {
             transform: translateX(300px);
           }
         }
+          @keyframes logoFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
       `}</style>
     </div>
   );
