@@ -396,12 +396,20 @@ export default function DungeonPage() {
       return;
     }
 
-    const damage = Math.max(
-      1,
-      battle.enemy.attack -
-        (battle.defending ? 12 : 0) +
-        Math.floor(Math.random() * 5)
-    );
+const rawDamage =
+  Number(battle.enemy.attack) -
+  (battle.defending ? 12 : 0) +
+  Math.floor(Math.random() * 5);
+
+const damage = Math.min(65, Math.max(1, Math.floor(rawDamage)));
+
+console.log("DUNGEON DAMAGE DEBUG:", {
+  enemy: battle.enemy.name,
+  attack: battle.enemy.attack,
+  rawDamage,
+  finalDamage: damage,
+  type: typeof damage,
+});
 
     setBusy(true);
     try {
