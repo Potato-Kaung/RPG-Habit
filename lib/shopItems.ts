@@ -16,7 +16,7 @@ export interface ShopItem {
 }
 
 export const DEFAULT_GEAR_NAMES: Record<EquipmentSlot, Record<Language, string>> = {
-  weapon: { en: "Wooden Sword", ja: "木の剣" },
+  weapon: { en: "Basic Longsword", ja: "初心者の長剣" },
   shield: { en: "Leather Armor", ja: "革の鎧" },
   accessory: { en: "Lucky Ring", ja: "幸運の指輪" },
   boots: { en: "Traveler Boots", ja: "旅人のブーツ" },

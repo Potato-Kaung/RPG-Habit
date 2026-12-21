@@ -5,12 +5,21 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { supabase } from "@/lib/supabase";
-import { SHOP_ITEMS, type EquipmentSlot } from "@/lib/shopItems";
+import { SHOP_ITEMS, getLocalizedGearName, type EquipmentSlot } from "@/lib/shopItems";
+import { canEquipGear, getEquippedItemId } from "@/lib/equipmentVisuals";
 import { useLanguage } from "./LanguageContext";
+import {
+  CONSUMABLE_ITEMS,
+  consumableErrorMessage,
+  isConsumableInventory,
+  normalizeConsumables,
+  type ConsumableInventory,
+} from "@/lib/consumables";
 
 const XP_PER_LEVEL = 100;
 const HP_PER_LEVEL = 20;
@@ -37,6 +46,10 @@ export interface PlayerStats {
 }
 
 export type EquippedGear = Record<EquipmentSlot, string>;
+export type EquipResult = { ok: boolean; message: string };
+export type ConsumeResult =
+  | { ok: true; message: string; hp: number; maxHp: number; healed: number }
+  | { ok: false; message: string };
 
 interface GameContextType {
   quests: Quest[];
@@ -46,6 +59,10 @@ interface GameContextType {
   loading: boolean;
   theme: AdventureTheme;
   ownedItems: string[];
+  consumables: ConsumableInventory;
+  consumablesReady: boolean;
+  buyConsumable: (itemId: string, quantity?: number) => Promise<EquipResult>;
+  useConsumable: (itemId: string) => Promise<ConsumeResult>;
   interests: string[];
   saveInterests: (interests: string[]) => Promise<void>;
   equipped: EquippedGear;
@@ -58,7 +75,8 @@ interface GameContextType {
   loadPlayer: () => Promise<void>;
   updateTheme: (theme: AdventureTheme) => Promise<void>;
   buyItem: (itemId: string) => Promise<{ ok: boolean; message: string }>;
-  equipItem: (itemId: string) => Promise<void>;
+  equipItem: (itemId: string) => Promise<EquipResult>;
+  equipSlot: (slot: EquipmentSlot, itemId: string) => Promise<EquipResult>;
 }
 
 const defaultPlayer: PlayerStats = {
@@ -86,6 +104,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [theme, setTheme] = useState<AdventureTheme>("fantasy");
   const [ownedItems, setOwnedItems] = useState<string[]>([]);
+  const [consumables, setConsumables] = useState<ConsumableInventory>({});
+  const [consumablesReady, setConsumablesReady] = useState(false);
+  const consumableOperation = useRef(false);
   const [equipped, setEquipped] = useState<EquippedGear>(defaultEquipped);
   const [interests, setInterests] = useState<string[]>([]);
 
@@ -165,6 +186,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setInterests([]);
         setOwnedItems([]);
         setEquipped(defaultEquipped);
+        setConsumables({});
+        setConsumablesReady(false);
         return;
       }
 
@@ -212,6 +235,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
       setTheme(profile?.theme === "fantasy" ? "fantasy" : "fantasy");
       setInterests(profile?.interests ?? []);
+
+      // Cloud-only stackable inventory. Missing column indicates the migration is not applied.
+      setConsumablesReady(isConsumableInventory(stats.consumables));
+      setConsumables(normalizeConsumables(stats.consumables));
 
       // Sync cloud owned_items and equipped gear if columns exist on player_stats.
       if (Array.isArray(stats.owned_items)) {
@@ -477,32 +504,88 @@ export function GameProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
-  // Equip an owned item and persist the equipped slot to Supabase & localStorage.
-  const equipItem = async (itemId: string) => {
-    const item = SHOP_ITEMS.find((i) => i.id === itemId);
-    if (!item) return;
+  // Equip a free starter item or purchased item. Verify ownership using the
+  // authenticated player's current cloud inventory before changing a slot.
+  const equipSlot = async (slot: EquipmentSlot, itemId: string): Promise<EquipResult> => {
+    const failed = language === "ja"
+      ? "装備を保存できませんでした。もう一度お試しください。"
+      : "Could not save equipment. Please try again.";
+    const notOwned = language === "ja"
+      ? "このアイテムは所持していません。"
+      : "You do not own this item.";
 
-    const updated: EquippedGear = { ...equipped, [item.slot]: item.id };
-    setEquipped(updated);
-    localStorage.setItem("rpg_habit_equipped", JSON.stringify(updated));
+    try {
+      const { data: { session }, error: authError } = await supabase.auth.getSession();
+      if (authError || !session?.user) return { ok: false, message: t("shop.loginFirst") };
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      const userId = session.user.id;
+      const { data: stats, error: readError } = await supabase
+        .from("player_stats")
+        .select("owned_items, equipped")
+        .eq("user_id", userId)
+        .single();
+      if (readError || !stats) {
+        console.error("Could not load equipment before changing it:", readError);
+        return { ok: false, message: failed };
+      }
 
-    if (session?.user) {
-      const { error } = await supabase
+      const inventory: string[] = Array.isArray(stats.owned_items)
+        ? stats.owned_items.filter((value: unknown): value is string => typeof value === "string")
+        : [];
+      if (!canEquipGear(slot, itemId, inventory)) {
+        return { ok: false, message: notOwned };
+      }
+
+      // Build from the latest stored state so switching one slot preserves the others.
+      const stored = stats.equipped && typeof stats.equipped === "object"
+        ? stats.equipped as Partial<EquippedGear>
+        : {};
+      const updated: EquippedGear = {
+        weapon: getEquippedItemId("weapon", stored.weapon),
+        shield: getEquippedItemId("shield", stored.shield),
+        accessory: getEquippedItemId("accessory", stored.accessory),
+        boots: getEquippedItemId("boots", stored.boots),
+        [slot]: itemId,
+      };
+      const { data: saved, error: writeError } = await supabase
         .from("player_stats")
         .update({ equipped: updated })
-        .eq("user_id", session.user.id);
+        .eq("user_id", userId)
+        .select("equipped")
+        .single();
 
-      if (error) {
-        console.warn(
-          "Equipped locally, but failed to sync to Supabase (run the SQL migration if not applied):",
-          error.message
-        );
+      if (writeError || !saved) {
+        console.error("Could not save equipment:", writeError);
+        return { ok: false, message: failed };
       }
+
+      // Update shared React state only after the database confirms the write.
+      setEquipped(updated);
+      setOwnedItems(inventory);
+      try {
+        localStorage.setItem("rpg_habit_equipped", JSON.stringify(updated));
+        localStorage.setItem("rpg_habit_owned_items", JSON.stringify(inventory));
+      } catch (cacheError) {
+        console.warn("Could not update local equipment cache:", cacheError);
+      }
+
+      return {
+        ok: true,
+        message: t("shop.equippedItem", {
+          name: getLocalizedGearName(slot, itemId, language),
+        }),
+      };
+    } catch (error) {
+      console.error("Equipment change failed:", error);
+      return { ok: false, message: failed };
     }
+  };
+
+  // Keep the existing shop API working for purchased items.
+  const equipItem = async (itemId: string): Promise<EquipResult> => {
+    const item = SHOP_ITEMS.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, message: t("shop.itemNotFound") };
+    return equipSlot(item.slot, item.id);
   };
 
   // Purchase an item using Gold and sync gold, owned_items, and equipped to Supabase.
@@ -517,8 +600,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const localizedName = item.text[language].name;
 
     if (ownedItems.includes(item.id)) {
-      await equipItem(item.id);
-      return { ok: true, message: t("shop.equippedItem", { name: localizedName }) };
+      return equipItem(item.id);
     }
 
     if (player.gold < item.price) {
@@ -573,6 +655,89 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   };
 
+  // The database RPCs own purchase pricing and healing amounts. The client
+  // only sends an item ID/quantity and displays the authoritative result.
+  const buyConsumable = async (itemId: string, quantity = 1): Promise<EquipResult> => {
+    const item = CONSUMABLE_ITEMS.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, message: t("shop.itemNotFound") };
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      return { ok: false, message: consumableErrorMessage("QF_INVALID_QUANTITY", language) };
+    }
+    if (!consumablesReady || consumableOperation.current) {
+      return { ok: false, message: language === "ja" ? "アイテムデータの準備ができていません。" : "Item data is not ready. Please try again." };
+    }
+    consumableOperation.current = true;
+    try {
+      const { data, error } = await supabase.rpc("questforge_buy_consumable", {
+        p_item_id: itemId,
+        p_quantity: quantity,
+      });
+      if (error) throw error;
+      if (!isConsumableInventory(data) || !isConsumableInventory(data.consumables) ||
+          typeof data.current_gold !== "number" || !Number.isSafeInteger(data.current_gold) ||
+          data.current_gold < 0) {
+        throw new Error("Invalid consumable purchase result");
+      }
+      const gold = data.current_gold;
+      setConsumables(normalizeConsumables(data.consumables));
+      setPlayer((previous) => ({ ...previous, gold }));
+      return {
+        ok: true,
+        message: language === "ja"
+          ? `${item.text.ja.name}を${quantity}個購入しました！`
+          : `Purchased ${quantity} × ${item.text.en.name}!`,
+      };
+    } catch (error) {
+      console.error("Consumable purchase failed:", error);
+      // Refresh after an uncertain response, without retrying the purchase.
+      void loadPlayer();
+      return { ok: false, message: consumableErrorMessage(error, language) };
+    } finally {
+      consumableOperation.current = false;
+    }
+  };
+
+  const useConsumable = async (itemId: string): Promise<ConsumeResult> => {
+    const item = CONSUMABLE_ITEMS.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, message: t("shop.itemNotFound") };
+    if (!consumablesReady || consumableOperation.current) {
+      return { ok: false, message: language === "ja" ? "アイテムデータの準備ができていません。" : "Item data is not ready. Please try again." };
+    }
+    consumableOperation.current = true;
+    try {
+      const { data, error } = await supabase.rpc("questforge_use_consumable", {
+        p_item_id: itemId,
+      });
+      if (error) throw error;
+      if (!isConsumableInventory(data) || !isConsumableInventory(data.consumables) ||
+          typeof data.current_hp !== "number" || !Number.isSafeInteger(data.current_hp) ||
+          typeof data.max_hp !== "number" || !Number.isSafeInteger(data.max_hp) ||
+          typeof data.healed_hp !== "number" || !Number.isSafeInteger(data.healed_hp) ||
+          data.current_hp <= 0 || data.current_hp > data.max_hp || data.healed_hp <= 0) {
+        throw new Error("Invalid consumable use result");
+      }
+      const hp = data.current_hp;
+      const maxHp = data.max_hp;
+      const healed = data.healed_hp;
+      setConsumables(normalizeConsumables(data.consumables));
+      setPlayer((previous) => ({ ...previous, hp, maxHp }));
+      return {
+        ok: true,
+        message: language === "ja"
+          ? `${item.text.ja.name}を使用！ HPが${healed}回復した。`
+          : `Used ${item.text.en.name}! Recovered ${healed} HP.`,
+        hp,
+        maxHp,
+        healed,
+      };
+    } catch (error) {
+      console.error("Consumable use failed:", error);
+      return { ok: false, message: consumableErrorMessage(error, language) };
+    } finally {
+      consumableOperation.current = false;
+    }
+  };
+
   return (
     <GameContext.Provider
       value={{
@@ -583,6 +748,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         loading,
         theme,
         ownedItems,
+        consumables,
+        consumablesReady,
+        buyConsumable,
+        useConsumable,
         equipped,
         toggleQuest,
         addQuest,
@@ -590,6 +759,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         updateTheme,
         buyItem,
         equipItem,
+        equipSlot,
         interests,
         saveInterests,
       }}

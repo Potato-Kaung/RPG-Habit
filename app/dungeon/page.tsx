@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import CharacterSprite from "../components/CharacterSprite";
 import {
   ArrowLeft,
   Shield,
   Swords,
-  FlaskConical,
   DoorOpen,
   Crown,
   Skull,
@@ -19,6 +19,7 @@ import {
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
 import { supabase } from "@/lib/supabase";
+import { MINOR_HEALTH_POTION, canUseHealthPotion, getConsumableCount } from "@/lib/consumables";
 
 type Enemy = {
   id: string;
@@ -114,14 +115,6 @@ const ENEMIES: Enemy[] = [
   },
 ];
 
-const ENEMY_IMAGE_SIZE: Record<string, string> = {
-  slime: "h-66 w-66 sm:h-74 sm:w-74",
-  skeleton: "h-66 w-66 sm:h-64 sm:w-64",
-  wolf: "h-66 w-66 sm:h-64 sm:w-64",
-  knight: "h-66 w-66 sm:h-84 sm:w-84",
-  dragon: "h-68 w-68 sm:h-96 sm:w-96",
-};
-
 function getRpcRow<T>(data: T | T[] | null): T | null {
   if (Array.isArray(data)) return data[0] ?? null;
   return data;
@@ -135,7 +128,7 @@ function formatRemaining(ms: number) {
 }
 
 export default function DungeonPage() {
-  const { player, loadPlayer } = useGame();
+  const { player, equipped, loadPlayer, consumables, consumablesReady, useConsumable } = useGame();
   const { language } = useLanguage();
   const ja = language === "ja";
 
@@ -147,6 +140,7 @@ export default function DungeonPage() {
   const [battle, setBattle] = useState<Battle | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const potionAction = useRef(false);
   const [now, setNow] = useState(Date.now());
   const [recoveryCheckStarted, setRecoveryCheckStarted] = useState(false);
 
@@ -385,6 +379,46 @@ export default function DungeonPage() {
     });
   };
 
+  const potionCount = getConsumableCount(consumables, MINOR_HEALTH_POTION.id);
+  const canDrinkPotion = Boolean(battle && dungeonStatus === "active" &&
+    canUseHealthPotion({
+      hp: battle.hp,
+      maxHp: player.maxHp,
+      enemyHp: battle.enemyHp,
+      phase: battle.phase,
+      quantity: potionCount,
+      busy,
+      ready: consumablesReady,
+    }));
+
+  // Potions are a free action: only the item is consumed, never the player turn.
+  const drinkPotion = async () => {
+    if (!canDrinkPotion || !battle || potionAction.current) return;
+    potionAction.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await useConsumable(MINOR_HEALTH_POTION.id);
+      if (!result.ok) {
+        setNotice(result.message);
+        return;
+      }
+      setBattle((previous) => previous ? {
+        ...previous,
+        hp: result.hp,
+        // Keep the current player phase; no enemy action is triggered.
+        phase: "player",
+        log: [...previous.log, result.message],
+      } : previous);
+    } catch (error) {
+      console.error("Potion use failed:", error);
+      setNotice(ja ? "ポーションを使用できませんでした。" : "Could not use potion.");
+    } finally {
+      potionAction.current = false;
+      setBusy(false);
+    }
+  };
+
   const enemyTurnNow = async () => {
     if (
       !battle ||
@@ -571,6 +605,10 @@ console.log("DUNGEON DAMAGE DEBUG:", {
             LV {player.level} · {player.hp}/{player.maxHp} HP
           </div>
           <div className="text-xs text-[#e7bd70]">{player.gold} Gold</div>
+          <div className="mt-1 flex items-center justify-end gap-1 text-xs text-[#b9dfbb]">
+            <Image src={MINOR_HEALTH_POTION.image} alt="" width={22} height={22} unoptimized className="h-5 w-5 object-contain pixelated" />
+            {ja ? "回復薬" : "Potions"} ×{potionCount}
+          </div>
         </div>
       </div>
 
@@ -657,27 +695,30 @@ console.log("DUNGEON DAMAGE DEBUG:", {
             }}
           >
             <div className="absolute inset-x-0 bottom-10 h-8 border-y border-white/10 bg-black/20" />
-            <div className="relative z-10 mt-36 text-center">
-              <Image
-                src={battle.enemy.image}
-                alt={ja ? battle.enemy.japaneseName : battle.enemy.name}
-                width={256}
-                height={256}
-                className={`mx-auto select-none object-contain drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)] ${
-                  ENEMY_IMAGE_SIZE[battle.enemy.id] ??
-                  "h-56 w-56 sm:h-64 sm:w-64"
-                }`}
-              />
-              <div className="mt-1 font-display text-xl font-bold tracking-wide sm:text-2xl">
-                {ja ? battle.enemy.japaneseName : battle.enemy.name}
+            <div className="relative z-10 mt-20 grid w-full max-w-3xl grid-cols-2 items-end gap-2 sm:gap-8">
+              <div className="min-w-0 text-center">
+                <CharacterSprite equipped={equipped} alt={ja ? "あなたのキャラクター" : "Your character"} className="mx-auto w-full max-w-[250px] drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)]" />
+                <div className="mt-1 truncate font-display text-base font-bold sm:text-xl">{player.playerName}</div>
               </div>
-              <div className="mt-1 text-xs tracking-widest text-[#c1cbd2]">
-                {ja ? battle.enemy.japaneseTitle : battle.enemy.title}
+              <div className="min-w-0 flex flex-col items-center text-center">
+                <Image
+                  src={battle.enemy.image}
+                  alt={ja ? battle.enemy.japaneseName : battle.enemy.name}
+                  width={256}
+                  height={256}
+                  className="mx-auto aspect-square h-auto w-full max-w-[280px] select-none object-contain drop-shadow-[0_12px_8px_rgba(0,0,0,0.6)]"
+                />
+                <div className="mt-1 font-display text-xl font-bold tracking-wide sm:text-2xl">
+                  {ja ? battle.enemy.japaneseName : battle.enemy.name}
+                </div>
+                <div className="mt-1 text-xs tracking-widest text-[#c1cbd2]">
+                  {ja ? battle.enemy.japaneseTitle : battle.enemy.title}
+                </div>
               </div>
             </div>
             <div className="absolute left-4 top-4 flex items-center gap-2 rounded border border-white/15 bg-black/35 px-3 py-2 text-xs">
               <Skull size={15} />
-              {ja ? "敵のみ表示" : "ENEMY ENCOUNTER"}
+              {ja ? "戦闘" : "ENCOUNTER"}
             </div>
           </div>
 
@@ -797,16 +838,29 @@ console.log("DUNGEON DAMAGE DEBUG:", {
                   </button>
                   <button
                     type="button"
-                    disabled
-                    title={
-                      ja
-                        ? "回復ポーションを所持していません"
-                        : "You don't have any healing potions"
-                    }
-                    className="flex cursor-not-allowed items-center justify-center gap-2 border-2 border-[#59635d] bg-[#303a34] px-3 py-3 font-display text-xs text-[#9ba69e] opacity-70"
+                    onClick={() => void drinkPotion()}
+                    disabled={!canDrinkPotion}
+                    title={!consumablesReady
+                      ? (ja ? "アイテムデータ未設定" : "Item data is not ready")
+                      : potionCount === 0
+                        ? (ja ? "回復ポーションを所持していません" : "You have no healing potions")
+                        : battle.hp >= player.maxHp
+                          ? (ja ? "HPはすでに満タンです" : "HP is already full")
+                          : (ja ? "HPを最大30回復。ターン消費なし。" : "Restore up to 30 HP. Does not consume your turn.")}
+                    className="flex min-w-0 items-center justify-center gap-2 border-2 border-[#639d7c] bg-[#275c46] px-3 py-2 font-display text-xs text-white shadow-[3px_3px_0_#19392b] hover:bg-[#357756] disabled:cursor-not-allowed disabled:border-[#59635d] disabled:bg-[#303a34] disabled:text-[#9ba69e] disabled:opacity-70"
                   >
-                    <FlaskConical size={16} />
-                    {ja ? "アイテムなし" : "NO ITEMS"}
+                    <Image
+                      src={MINOR_HEALTH_POTION.image}
+                      alt=""
+                      width={32}
+                      height={32}
+                      unoptimized
+                      className="h-8 w-8 shrink-0 object-contain pixelated"
+                    />
+                    <span className="min-w-0">
+                      {ja ? "回復薬" : "POTION"} ×{potionCount}
+                      <span className="block text-[10px] font-mono">+{MINOR_HEALTH_POTION.heal} HP</span>
+                    </span>
                   </button>
                   <button
                     onClick={leaveBattle}

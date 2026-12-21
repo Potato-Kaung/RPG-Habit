@@ -1,12 +1,12 @@
 
 "use client";
 
+import { useState } from "react";
+
 import {
   Heart,
   Shield,
-  Sword,
-  Gem,
-  Footprints,
+  ChevronRight,
   Trophy,
   Flame,
   BookOpen,
@@ -17,16 +17,20 @@ import {
 } from "lucide-react";
 
 import Image from "next/image";
+import CharacterSprite from "../components/CharacterSprite";
+import EquipmentPicker from "../components/EquipmentPicker";
+import { getEquipmentIcon, getEquippedItemId } from "@/lib/equipmentVisuals";
 import { useGame } from "../context/GameContext";
 import { useLanguage } from "../context/LanguageContext";
-import { getLocalizedGearName } from "@/lib/shopItems";
+import { getLocalizedGearName, type EquipmentSlot } from "@/lib/shopItems";
 
 const pixelPanel =
   "border-4 border-[#aaa5b8] bg-[#302a3d] shadow-[inset_0_0_0_2px_#171421,0_0_0_2px_#171421]";
 
 export default function ProfilePage() {
-  const { player, equipped } = useGame();
+  const { player, equipped, loading } = useGame();
   const { language, t } = useLanguage();
+  const [selectedSlot, setSelectedSlot] = useState<EquipmentSlot | null>(null);
 
   // Placeholder until SP becomes a real game stat.
   const mana = 100;
@@ -49,32 +53,18 @@ export default function ProfilePage() {
       'var(--font-rpg-display), "Yu Gothic", "Meiryo", monospace',
   };
 
-  const gear = [
-    {
-      name: getLocalizedGearName("weapon", equipped.weapon, language),
-      label: "WEAPON",
-      icon: Sword,
-      color: "text-red-400",
-    },
-    {
-      name: getLocalizedGearName("shield", equipped.shield, language),
-      label: "ARMOR",
-      icon: Shield,
-      color: "text-blue-400",
-    },
-    {
-      name: getLocalizedGearName("accessory", equipped.accessory, language),
-      label: "ACCESSORY",
-      icon: Gem,
-      color: "text-purple-400",
-    },
-    {
-      name: getLocalizedGearName("boots", equipped.boots, language),
-      label: "BOOTS",
-      icon: Footprints,
-      color: "text-emerald-400",
-    },
+  const slotDefinitions: { slot: EquipmentSlot; label: string }[] = [
+    { slot: "weapon", label: "WEAPON" },
+    { slot: "shield", label: "SHIELD / ARMOR" },
+    { slot: "accessory", label: "ACCESSORY" },
+    { slot: "boots", label: "BOOTS" },
   ];
+  const gear = slotDefinitions.map(({ slot, label }) => ({
+    slot,
+    label,
+    name: getLocalizedGearName(slot, getEquippedItemId(slot, equipped[slot]), language),
+    image: getEquipmentIcon(slot, equipped[slot]),
+  }));
 
   const achievements = [
     {
@@ -153,13 +143,10 @@ export default function ProfilePage() {
             <div className="relative mx-auto flex min-h-[280px] items-center justify-center overflow-hidden bg-[#393044] sm:min-h-[350px]">
               <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(#aaa5b8_1px,transparent_1px),linear-gradient(90deg,#aaa5b8_1px,transparent_1px)] [background-size:20px_20px]" />
 
-              <Image
-                src="/images/char_img.png"
+              <CharacterSprite
+                equipped={equipped}
                 alt={t("profile.heroAlt")}
-                width={320}
-                height={380}
-                priority
-                className="relative z-10 h-auto max-h-[340px] w-auto max-w-full object-contain pixelated"
+                className="relative z-10 w-full max-w-[340px]"
               />
             </div>
 
@@ -339,32 +326,43 @@ export default function ProfilePage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {gear.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <div
-                  key={item.label}
-                  className="flex min-w-0 items-center gap-3 border-2 border-[#756b82] bg-[#393044] p-3"
-                >
-                  <Icon className={item.color} size={22} />
-
-                  <div className="min-w-0">
-                    <p
-                      className="text-[10px] tracking-widest text-[#bd67f5]"
-                      style={headingFont}
-                    >
-                      {item.label}
-                    </p>
-
-                    <p className="break-words text-lg font-bold text-white">
-                      {item.name}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+            {gear.map((item) => (
+              <button
+                type="button"
+                key={item.slot}
+                disabled={loading}
+                aria-haspopup="dialog"
+                aria-label={language === "ja" ? `${item.name}の装備を変更` : `Change ${item.name}`}
+                onClick={() => setSelectedSlot(item.slot)}
+                className="flex min-w-0 items-center gap-3 border-2 border-[#756b82] bg-[#393044] p-3 text-left transition hover:border-[#bd67f5] hover:bg-[#494055] focus-visible:outline-2 focus-visible:outline-[#e9c575] disabled:cursor-wait disabled:opacity-60"
+              >
+                <Image
+                  src={item.image}
+                  alt=""
+                  width={60}
+                  height={60}
+                  unoptimized
+                  className="h-[60px] w-[60px] shrink-0 object-contain pixelated"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] tracking-widest text-[#bd67f5]" style={headingFont}>
+                    {item.label}
+                  </span>
+                  <span className="block break-words text-lg font-bold text-white">
+                    {item.name}
+                  </span>
+                </span>
+                <ChevronRight size={18} className="shrink-0 text-[#bd67f5]" />
+              </button>
+            ))}
           </div>
+          {selectedSlot && (
+            <EquipmentPicker
+              key={selectedSlot}
+              slot={selectedSlot}
+              onClose={() => setSelectedSlot(null)}
+            />
+          )}
         </section>
 
         {/* Achievements */}

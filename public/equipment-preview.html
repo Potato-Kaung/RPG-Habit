@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QuestForge Equipment Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151b28;color:#f4f0e9;font:16px system-ui,sans-serif;padding:24px}main{max-width:980px;margin:auto}h1{font-size:1.65rem;margin:0 0 6px;color:#e7bd75}p{color:#b6bfce;margin:0 0 20px}.content{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,1fr);gap:18px}.panel{padding:16px;border:1px solid #657083;background:#292e3e;border-radius:12px}.sprite{position:relative;aspect-ratio:1;width:100%;max-width:480px;margin:auto;background:repeating-linear-gradient(0deg,transparent,transparent 23px,#ffffff09 24px),repeating-linear-gradient(90deg,transparent,transparent 23px,#ffffff09 24px),#343748}.sprite img{position:absolute;display:block;image-rendering:pixelated;object-fit:fill}.controls{display:grid;gap:14px;align-content:start}label{display:grid;gap:6px;color:#eacb95;font-weight:600}select,button{width:100%;padding:11px 12px;border:1px solid #69778d;background:#1b2333;color:#fff;border-radius:6px;font:inherit}button{cursor:pointer;background:#805a29;border:none;font-weight:600}.note{font-size:.82rem;margin-top:16px;color:#b6bfce}@media(max-width:600px){body{padding:12px}.content{grid-template-columns:1fr}.panel{padding:10px}}
+</style></head>
+<body><main><h1>QuestForge — Equipment Preview</h1><p>Change any slot to test independent character layers. No database connection is required.</p>
+<div class="content"><div class="panel"><div id="sprite" class="sprite" role="img" aria-label="Equipped adventurer"></div></div>
+<div class="panel controls">
+<label>Weapon<select id="weapon"><option value="default">Basic Longsword</option><option value="iron-spear">Iron Spear</option><option value="dragon-lance" selected>Dragon Lance</option></select></label>
+<label>Shield<select id="shield"><option value="default">Starter armor</option><option value="iron-buckler">Iron Buckler</option><option value="tower-shield" selected>Guardian Tower Shield</option></select></label>
+<label>Accessory<select id="accessory"><option value="default">Lucky Ring</option><option value="silver-ring" selected>Scholar's Ring</option></select></label>
+<label>Boots<select id="boots"><option value="default">Traveler Boots</option><option value="wind-boots" selected>Windrunner Boots</option></select></label>
+<button id="reset" type="button">Reset to starter gear</button><div class="note">Visual test only. Purchases and battle statistics are not changed here.</div>
+</div></div></main>
+<script>
+const weapons={default:{file:"basic-longsword",left:57.7,top:19.6,width:30,height:43},"iron-spear":{file:"iron-spear",left:54,top:19.5,width:27,height:52.5},"dragon-lance":{file:"dragon-lance",left:53.8,top:18,width:27.8,height:54.5}};
+const shields={"iron-buckler":{file:"iron-buckler",left:26.3,top:49.8,width:23,height:24},"tower-shield":{file:"tower-shield",left:25.7,top:41.8,width:19.8,height:31.8}};
+const boots=[{file:"wind-boots-left",left:36.2,top:69,width:11.5,height:12.9},{file:"wind-boots-right",left:49.4,top:69,width:13,height:12.9}];
+const ring={file:"silver-ring",left:62.2,top:54.7,width:2.7,height:2.7};
+const luckyRing={file:"lucky-ring",left:62.4,top:54.9,width:2.2,height:2.2};
+const handClip="polygon(59% 53.1%, 62% 52.7%, 65% 53.4%, 66.6% 54.5%, 66.4% 57.3%, 64.7% 59.2%, 61.1% 59.3%, 58.7% 57.8%, 58.5% 54.6%)";
+const bootsClip="polygon(0 0, 100% 0, 100% 100%, 64% 100%, 64% 70.1%, 35% 70.1%, 35% 100%, 0 100%)";
+const ids=["weapon","shield","accessory","boots"],el=id=>document.getElementById(id);
+function base(clip){const i=new Image();i.src="./images/equipment/character-base.png";i.alt="";Object.assign(i.style,{top:0,left:0,width:"100%",height:"100%",clipPath:clip||"none"});return i}
+function layer(p){const i=new Image();i.src="./images/equipment/wearable/"+p.file+".png";i.alt="";for(const k of ["left","top","width","height"])i.style[k]=p[k]+"%";return i}
+function render(){const worn=el("boots").value==="wind-boots";const list=[base(worn?bootsClip:"")];if(worn)list.push(...boots.map(layer));list.push(layer(weapons[el("weapon").value]),base(handClip));const s=shields[el("shield").value];if(s)list.push(layer(s));list.push(layer(el("accessory").value==="silver-ring"?ring:luckyRing));el("sprite").replaceChildren(...list)}
+ids.forEach(id=>el(id).addEventListener("change",render));el("reset").addEventListener("click",()=>{ids.forEach(id=>el(id).value="default");render()});render();
+</script>
+</body></html>

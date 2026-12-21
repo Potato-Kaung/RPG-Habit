@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import CharacterSprite from "../components/CharacterSprite";
+import { getEquippedItemId, getShopIcon } from "@/lib/equipmentVisuals";
+import { CONSUMABLE_ITEMS, getConsumableCount } from "@/lib/consumables";
 import {
-  Sword,
-  Shield,
-  Gem,
-  Footprints,
   Coins,
   CheckCircle2,
   Sparkles,
@@ -15,10 +15,12 @@ import { useGame } from "../context/GameContext";
 import { SHOP_ITEMS, type EquipmentSlot } from "@/lib/shopItems";
 import { useLanguage } from "../context/LanguageContext";
 
+type ShopTab = "all" | EquipmentSlot | "consumables";
+
 export default function ShopPage() {
-  const { player, ownedItems, equipped, buyItem, equipItem } = useGame();
+  const { player, ownedItems, equipped, buyItem, equipItem, consumables, consumablesReady, buyConsumable, loading } = useGame();
   const { language, t } = useLanguage();
-  const [selectedTab, setSelectedTab] = useState<"all" | EquipmentSlot>("all");
+  const [selectedTab, setSelectedTab] = useState<ShopTab>("all");
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -28,40 +30,38 @@ export default function ShopPage() {
   const filteredItems =
     selectedTab === "all"
       ? SHOP_ITEMS
-      : SHOP_ITEMS.filter((item) => item.slot === selectedTab);
+      : selectedTab === "consumables"
+        ? []
+        : SHOP_ITEMS.filter((item) => item.slot === selectedTab);
 
-  // Render category icon based on equipment slot.
-  const renderIcon = (slot: EquipmentSlot) => {
-    switch (slot) {
-      case "weapon":
-        return <Sword className="h-7 w-7 text-red-500" />;
-      case "shield":
-        return <Shield className="h-7 w-7 text-blue-500" />;
-      case "accessory":
-        return <Gem className="h-7 w-7 text-purple-500" />;
-      case "boots":
-        return <Footprints className="h-7 w-7 text-emerald-500" />;
-    }
-  };
+  const showConsumables = selectedTab === "all" || selectedTab === "consumables";
 
   // Handle buying a new item or equipping an already owned one.
   const handleAction = async (itemId: string, isOwned: boolean) => {
-    if (isOwned) {
-      equipItem(itemId);
-      const target = SHOP_ITEMS.find((i) => i.id === itemId);
-      setFeedback({
-        ok: true,
-        message: t("shop.equippedItem", {
-          name: target ? target.text[language].name : "item",
-        }),
-      });
-      return;
-    }
-
+    if (buyingId) return;
     setBuyingId(itemId);
-    const result = await buyItem(itemId);
-    setFeedback(result);
-    setBuyingId(null);
+    try {
+      const result = isOwned ? await equipItem(itemId) : await buyItem(itemId);
+      setFeedback(result);
+    } catch (error) {
+      console.error("Shop action failed:", error);
+      setFeedback({ ok: false, message: t("shop.purchaseFailed") });
+    } finally {
+      setBuyingId(null);
+    }
+  };
+
+  const handlePotionPurchase = async (itemId: string) => {
+    if (buyingId || !consumablesReady || loading) return;
+    setBuyingId(itemId);
+    try {
+      setFeedback(await buyConsumable(itemId, 1));
+    } catch (error) {
+      console.error("Potion purchase failed:", error);
+      setFeedback({ ok: false, message: t("shop.purchaseFailed") });
+    } finally {
+      setBuyingId(null);
+    }
   };
 
   return (
@@ -98,6 +98,15 @@ export default function ShopPage() {
           </div>
         )}
 
+        {/* Live view of the equipment currently saved by GameContext. */}
+        <section className="mb-8 flex flex-col items-center gap-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white sm:flex-row">
+          <CharacterSprite equipped={equipped} alt={language === "ja" ? "装備中のキャラクター" : "Your equipped character"} className="w-full max-w-[240px]" />
+          <div>
+            <h2 className="text-xl font-bold">{language === "ja" ? "現在の装備" : "Current equipment"}</h2>
+            <p className="mt-2 text-sm text-slate-300">{language === "ja" ? "購入・装備すると外見が変わります。" : "Your character appearance updates when you buy or equip an item."}</p>
+          </div>
+        </section>
+
         {/* Category Filter Tabs */}
         <div className="mb-6 flex flex-wrap gap-2">
           {[
@@ -106,11 +115,12 @@ export default function ShopPage() {
             { key: "shield", label: t("shop.shields") },
             { key: "accessory", label: t("shop.accessories") },
             { key: "boots", label: t("shop.boots") },
+            { key: "consumables", label: language === "ja" ? "🧪 消費アイテム" : "🧪 Consumables" },
           ].map((tab) => (
             <button
               key={tab.key}
               onClick={() =>
-                setSelectedTab(tab.key as "all" | EquipmentSlot)
+                setSelectedTab(tab.key as ShopTab)
               }
               className={`rounded-lg px-4 py-2 font-semibold transition ${
                 selectedTab === tab.key
@@ -129,9 +139,7 @@ export default function ShopPage() {
             const localized = item.text[language];
             const isOwned = ownedItems.includes(item.id);
             const isEquipped =
-              equipped[item.slot] === item.id ||
-              equipped[item.slot] === item.text.en.name ||
-              equipped[item.slot] === item.text.ja.name;
+              getEquippedItemId(item.slot, equipped[item.slot]) === item.id;
             const canAfford = player.gold >= item.price;
 
             return (
@@ -145,8 +153,14 @@ export default function ShopPage() {
               >
                 <div>
                   <div className="flex items-start justify-between">
-                    <div className="rounded-lg bg-slate-100 p-3">
-                      {renderIcon(item.slot)}
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+                      <Image
+                        src={getShopIcon(item.id)!}
+                        alt={localized.name}
+                        width={112}
+                        height={112}
+                        className="h-full w-full object-contain pixelated"
+                      />
                     </div>
                     <span className="flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm font-bold text-yellow-800">
                       <Coins className="h-4 w-4 text-yellow-600" />
@@ -179,14 +193,15 @@ export default function ShopPage() {
                     </button>
                   ) : isOwned ? (
                     <button
+                      disabled={buyingId !== null}
                       onClick={() => handleAction(item.id, true)}
-                      className="w-full rounded-lg bg-slate-800 py-2.5 font-bold text-white hover:bg-slate-700"
+                      className="w-full rounded-lg bg-slate-800 py-2.5 font-bold text-white hover:bg-slate-700 disabled:opacity-60"
                     >
                       {t("shop.equip")}
                     </button>
                   ) : (
                     <button
-                      disabled={!canAfford || buyingId === item.id}
+                      disabled={!canAfford || buyingId !== null}
                       onClick={() => handleAction(item.id, false)}
                       className={`w-full rounded-lg py-2.5 font-bold text-white transition ${
                         canAfford
@@ -203,6 +218,51 @@ export default function ShopPage() {
                   )}
                 </div>
               </div>
+            );
+          })}
+          {showConsumables && CONSUMABLE_ITEMS.map((item) => {
+            const count = getConsumableCount(consumables, item.id);
+            const canAfford = player.gold >= item.price;
+            const canBuy = consumablesReady && !loading && canAfford && count < 999 && buyingId === null;
+            return (
+              <article key={item.id} className="flex flex-col justify-between rounded-xl border-2 border-emerald-200 bg-white p-6 shadow">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+                      <Image
+                        src={item.image}
+                        alt={item.text[language].name}
+                        width={112}
+                        height={112}
+                        unoptimized
+                        className="h-full w-full object-contain pixelated"
+                      />
+                    </div>
+                    <span className="flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm font-bold text-yellow-800">
+                      <Coins className="h-4 w-4 text-yellow-600" />
+                      {item.price} G
+                    </span>
+                  </div>
+                  <h2 className="mt-4 text-xl font-bold text-slate-900">{item.text[language].name}</h2>
+                  <p className="mt-1 font-semibold text-emerald-700">+{item.heal} HP</p>
+                  <p className="mt-3 text-sm text-gray-600">{item.text[language].description}</p>
+                  <div className="mt-3 rounded-md bg-slate-100 p-2 text-sm font-semibold text-slate-700">
+                    {language === "ja" ? "所持数" : "In inventory"}: {count}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canBuy}
+                  onClick={() => void handlePotionPurchase(item.id)}
+                  className="mt-6 w-full rounded-lg bg-emerald-700 py-2.5 font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+                >
+                  {buyingId === item.id ? t("shop.purchasing")
+                    : !consumablesReady ? (language === "ja" ? "アイテムデータ未設定" : "Item data not ready")
+                    : count >= 999 ? (language === "ja" ? "所持上限" : "Inventory full")
+                    : !canAfford ? t("shop.notEnough")
+                    : t("shop.buy", { price: item.price })}
+                </button>
+              </article>
             );
           })}
         </div>
