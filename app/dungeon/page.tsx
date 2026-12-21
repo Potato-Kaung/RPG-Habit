@@ -1178,11 +1178,11 @@ export default function DungeonPage() {
         </div>
       )}
 
-      <div className="text-center text-[11px] text-[#7b858b]">
+      {/* <div className="text-center text-[11px] text-[#7b858b]">
         {ja
           ? "HPとダンジョン進行状況はSupabaseに保存されます。通常モンスターの報酬はGoldのみです。"
           : "Player HP and dungeon progress are saved to Supabase. Normal dungeon enemies reward Gold only."}
-      </div>
+      </div> */}
     </div>
   );
 }
