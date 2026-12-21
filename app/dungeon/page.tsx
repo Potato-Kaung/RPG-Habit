@@ -150,7 +150,7 @@ const PIXEL_STAGE_ICON_SRC: Record<PixelStageIconKind, string> = {
 /** Detailed 16-bit emblems used by the dungeon room markers. */
 function PixelStageIcon({ kind }: PixelStageIconProps) {
   return (
-    <span className="relative block h-9 w-9 shrink-0 sm:h-12 sm:w-12" aria-hidden="true">
+    <span className="relative block h-8 w-8 shrink-0 min-[420px]:h-9 min-[420px]:w-9 sm:h-12 sm:w-12" aria-hidden="true">
       <Image
         src={PIXEL_STAGE_ICON_SRC[kind]}
         alt=""
@@ -881,17 +881,17 @@ export default function DungeonPage() {
             </div>
 
             <div className="mt-5 overflow-hidden border-2 border-[#65717a] bg-[#111923] shadow-[inset_0_0_0_3px_#080d13]">
-              <div className="flex items-center justify-between border-b-2 border-[#53616b] bg-[#293641] px-4 py-3">
-                <div>
-                  <div className="font-mono text-[10px] tracking-[0.22em] text-[#e7bd70]">
+              <div className="flex flex-col gap-2 border-b-2 border-[#53616b] bg-[#293641] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                <div className="min-w-0">
+                  <div className="font-mono text-[9px] tracking-[0.18em] text-[#e7bd70] sm:text-[10px] sm:tracking-[0.22em]">
                     {ja ? "地下遺跡・探索フロア" : "THE SUNKEN RUINS"}
                   </div>
-                  <div className="mt-1 font-display text-lg text-white">
+                  <div className="mt-1 break-words font-display text-base leading-tight text-white sm:text-lg">
                     {ja ? "第1地下層 — 忘却の回廊" : "B1F — THE FORGOTTEN HALLS"}
                   </div>
                 </div>
-                <div className="border border-[#8e784e] bg-[#17212b] px-3 py-2 text-right">
-                  <div className="font-mono text-[9px] tracking-widest text-[#aeb9c0]">{ja ? "探索率" : "EXPLORED"}</div>
+                <div className="flex w-fit items-center gap-2 border border-[#8e784e] bg-[#17212b] px-2.5 py-1.5 text-left sm:block sm:px-3 sm:py-2 sm:text-right">
+                  <div className="font-mono text-[8px] tracking-widest text-[#aeb9c0] sm:text-[9px]">{ja ? "探索率" : "EXPLORED"}</div>
                   <div className="font-mono text-sm font-bold text-[#e8c477]">{Math.round((cleared.length / ENEMIES.length) * 100)}%</div>
                 </div>
               </div>
@@ -909,7 +909,7 @@ export default function DungeonPage() {
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07101b]/55 via-transparent to-[#07101b]/35" />
                 <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_70px_25px_rgba(3,8,14,.65)]" />
 
-                <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border-2 border-[#8b7044] bg-[#101923]/95 px-3 py-2 shadow-[3px_3px_0_#080d13] sm:left-5 sm:top-5">
+                <div className="absolute left-3 top-3 z-30 hidden items-center gap-2 border-2 border-[#8b7044] bg-[#101923]/95 px-3 py-2 shadow-[3px_3px_0_#080d13] sm:left-5 sm:top-5 sm:flex">
                   <span className="grid h-7 w-7 place-items-center border border-[#b48a4e] bg-[#503b29] text-[#f6d58f]">
                     <Skull size={15} />
                   </span>
@@ -923,7 +923,7 @@ export default function DungeonPage() {
                   </span>
                 </div>
 
-                <div className="absolute right-3 top-3 z-30 border-2 border-[#82734f] bg-[#101923]/90 px-2 py-1 text-right shadow-[2px_2px_0_#080d13] sm:right-5 sm:top-5 sm:px-3 sm:py-2">
+                <div className="absolute right-3 top-3 z-30 hidden border-2 border-[#82734f] bg-[#101923]/90 px-2 py-1 text-right shadow-[2px_2px_0_#080d13] sm:right-5 sm:top-5 sm:block sm:px-3 sm:py-2">
                   <span className="block font-mono text-[8px] tracking-widest text-[#9eabb4] sm:text-[9px]">{ja ? "地下階層" : "DEPTH"}</span>
                   <span className="font-mono text-xs font-bold text-[#f0cb83] sm:text-sm">B1 — B5</span>
                 </div>
@@ -969,7 +969,7 @@ export default function DungeonPage() {
                           {ja ? "現在地" : "YOU ARE HERE"}
                         </span>
                       )}
-                      <span className={`relative grid h-12 w-12 place-items-center border-[3px] p-0 transition duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:h-16 sm:w-16 ${markerTone} ${selected ? "ring-4 ring-[#fff0bd]/90 ring-offset-2 ring-offset-[#111b25]" : ""}`}>
+                      <span className={`relative grid h-10 w-10 place-items-center border-[3px] p-0 transition duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 min-[420px]:h-11 min-[420px]:w-11 sm:h-16 sm:w-16 ${markerTone} ${selected ? "ring-4 ring-[#fff0bd]/90 ring-offset-2 ring-offset-[#111b25]" : ""}`}>
                         <span className="pointer-events-none absolute inset-[3px] z-10 border border-white/20 shadow-[inset_0_0_8px_rgba(255,255,255,.08)]" />
                         {done ? (
                           <PixelStageIcon kind="check" />
@@ -1001,7 +1001,7 @@ export default function DungeonPage() {
                   );
                 })}
 
-                <div className="absolute bottom-3 left-3 z-30 flex flex-wrap gap-2 sm:bottom-5 sm:left-5">
+                <div className="absolute bottom-2 left-2 z-30 flex flex-wrap gap-2 sm:bottom-5 sm:left-5">
                   <span className="border border-[#9b8759] bg-[#111923]/90 px-2 py-1 font-mono text-[8px] tracking-wide text-[#f3d28e] shadow-[2px_2px_0_#080d13] sm:text-[9px]">
                     {cleared.length}/{ENEMIES.length} {ja ? "制圧済み" : "ROOMS CLEARED"}
                   </span>
@@ -1010,7 +1010,7 @@ export default function DungeonPage() {
                   </span>
                 </div>
 
-                <div className="pointer-events-none absolute bottom-3 right-3 z-30 border border-[#9b8759] bg-[#111923]/90 px-2 py-1 font-mono text-[9px] font-bold text-[#f3d28e] shadow-[2px_2px_0_#080d13] sm:bottom-5 sm:right-5 sm:px-3 sm:py-2 sm:text-[10px]">
+                <div className="pointer-events-none absolute bottom-2 right-2 z-30 border border-[#9b8759] bg-[#111923]/90 px-2 py-1 font-mono text-[8px] font-bold text-[#f3d28e] shadow-[2px_2px_0_#080d13] sm:bottom-5 sm:right-5 sm:px-3 sm:py-2 sm:text-[10px]">
                   N ↑
                 </div>
               </div>
