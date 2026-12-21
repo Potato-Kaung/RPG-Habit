@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuestForge 装備の着用修正</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#201c2b;color:#f4e9d7;font:16px system-ui,sans-serif;padding:20px}main{max-width:940px;margin:auto}h1{font-size:1.4rem;color:#e1b86a}h2{font-size:1.1rem;margin:0 0 6px}p{color:#c2b7d3;font-size:.9rem}.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{padding:12px;border:2px solid #796b90;background:#343748}.sprite{position:relative;aspect-ratio:1;max-width:480px;margin:auto}.sprite img{position:absolute;display:block;image-rendering:pixelated;object-fit:fill}.controls{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}label{display:grid;gap:5px;min-width:170px;color:#e1b86a}select{background:#211e2c;color:white;border:1px solid #796b90;padding:8px;font:inherit}button{align-self:end;padding:9px;background:#6b4e2e;color:white;border:1px solid #a37d45;font:inherit;cursor:pointer}@media(max-width:560px){body{padding:10px}.panels{grid-template-columns:1fr}}
+</style></head>
+<body><main><h1>QuestForge — 装備の着用修正</h1><p>左：従来の靴と指輪。右：着用専用素材。下の装備を変更して確認できます。ゲームデータは変更しません。</p>
+<div class="controls">
+<label>ブーツ<select id="boots"><option value="default">旅人のブーツ</option><option value="wind-boots" selected>疾風のブーツ</option><option value="iron-greaves">鉄のグリーヴ</option><option value="ranger-boots">森守のブーツ</option><option value="obsidian-boots">黒曜石のブーツ</option></select></label>
+<label>指輪<select id="rings"><option value="default">幸運の指輪</option><option value="silver-ring" selected>賢者の指輪</option><option value="ruby-ring">紅玉の指輪</option><option value="emerald-ring">翠玉の指輪</option><option value="moonstone-ring">月光石の指輪</option></select></label>
+<button id="reset" type="button">比較用に戻す</button>
+</div>
+<div class="panels">
+<section class="panel"><h2>修正前</h2><div class="sprite" id="before" role="img" aria-label="従来の装備表示"></div></section>
+<section class="panel"><h2>修正後</h2><div class="sprite" id="after" role="img" aria-label="着用専用装備表示"></div></section>
+</div><p>※ 拡張パックの装備も見た目のみ試着できます。このページは購入・保存・戦闘には接続しません。</p></main>
+<script>
+const boots={"wind-boots":[{"file":"boots/wind-boots-left","left":36.5,"top":66.5,"width":11.1,"height":14.55},{"file":"boots/wind-boots-right","left":49.8,"top":66.5,"width":12.5,"height":14.55}],"iron-greaves":[{"file":"boots/iron-greaves-left","left":36.5,"top":66.5,"width":11.1,"height":14.55},{"file":"boots/iron-greaves-right","left":49.8,"top":66.5,"width":12.5,"height":14.55}],"ranger-boots":[{"file":"boots/ranger-boots-left","left":36.5,"top":66.5,"width":11.1,"height":14.55},{"file":"boots/ranger-boots-right","left":49.8,"top":66.5,"width":12.5,"height":14.55}],"obsidian-boots":[{"file":"boots/obsidian-boots-left","left":36.5,"top":66.5,"width":11.1,"height":14.55},{"file":"boots/obsidian-boots-right","left":49.8,"top":66.5,"width":12.5,"height":14.55}]};
+const rings={"default":{"file":"rings/lucky-ring","left":63.1,"top":54.8,"width":1.1,"height":1.9},"silver-ring":{"file":"rings/silver-ring","left":63.1,"top":54.8,"width":1.1,"height":1.9},"ruby-ring":{"file":"rings/ruby-ring","left":63.1,"top":54.8,"width":1.1,"height":1.9},"emerald-ring":{"file":"rings/emerald-ring","left":63.1,"top":54.8,"width":1.1,"height":1.9},"moonstone-ring":{"file":"rings/moonstone-ring","left":63.1,"top":54.8,"width":1.1,"height":1.9}};
+const fittedClip="polygon(0 0, 100% 0, 100% 100%, 64% 100%, 64% 69.2%, 35% 69.2%, 35% 100%, 0 100%)";
+const handClip="polygon(59% 53.1%, 62% 52.7%, 65% 53.4%, 66.6% 54.5%, 66.4% 57.3%, 64.7% 59.2%, 61.1% 59.3%, 58.7% 57.8%, 58.5% 54.6%)";
+const oldClip="polygon(0 0, 100% 0, 100% 100%, 64% 100%, 64% 70.1%, 35% 70.1%, 35% 100%, 0 100%)";
+const el=id=>document.getElementById(id);
+function base(clip){const i=new Image();i.src="./images/equipment/character-base.png";i.alt="";Object.assign(i.style,{top:0,left:0,width:"100%",height:"100%",clipPath:clip||"none"});return i}
+function layer(p,folder="wearable"){const i=new Image();i.src="./images/equipment/"+folder+"/"+p.file+".png";i.alt="";for(const k of ["left","top","width","height"])i.style[k]=p[k]+"%";return i}
+const spear={file:"iron-spear",left:54,top:19.5,width:27,height:52.5};
+function renderBefore(){el("before").replaceChildren(base(oldClip),layer({file:"wind-boots-left",left:36.2,top:69,width:11.5,height:12.9}),layer({file:"wind-boots-right",left:49.4,top:69,width:13,height:12.9}),layer(spear),base(handClip),layer({file:"silver-ring",left:62.2,top:54.7,width:2.7,height:2.7}))}
+function renderAfter(){const worn=boots[el("boots").value];const nodes=worn?worn.map(p=>layer(p,"worn")):[];nodes.push(base(worn?fittedClip:""),layer(spear),base(handClip),layer(rings[el("rings").value]||rings.default,"worn"));el("after").replaceChildren(...nodes)}
+el("boots").addEventListener("change",renderAfter);el("rings").addEventListener("change",renderAfter);el("reset").addEventListener("click",()=>{el("boots").value="wind-boots";el("rings").value="silver-ring";renderAfter()});renderBefore();renderAfter();
+</script></body></html>
