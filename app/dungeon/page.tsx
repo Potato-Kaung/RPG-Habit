@@ -11,8 +11,6 @@ import {
   DoorOpen,
   Crown,
   Skull,
-  Check,
-  Lock,
   RotateCcw,
   Heart,
 } from "lucide-react";
@@ -108,7 +106,7 @@ const ENEMIES: Enemy[] = [
     japaneseTitle: "ダンジョンの支配者",
     image: "/images/monster/dragon.png",
     hp: 280,
-    attack: 84,
+    attack: 14,
     gold: 250,
     boss: true,
   },
@@ -134,6 +132,38 @@ function formatRemaining(ms: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+
+type PixelStageIconKind = "sword" | "lock" | "heart" | "crown" | "check";
+
+type PixelStageIconProps = {
+  kind: PixelStageIconKind;
+};
+
+const PIXEL_STAGE_ICON_SRC: Record<PixelStageIconKind, string> = {
+  sword: "/images/dungeon/stage-icons/sword.png",
+  lock: "/images/dungeon/stage-icons/lock.png",
+  check: "/images/dungeon/stage-icons/check.png",
+  heart: "/images/dungeon/stage-icons/heart.png",
+  crown: "/images/dungeon/stage-icons/crown.png",
+};
+
+/** Detailed 16-bit emblems used by the dungeon room markers. */
+function PixelStageIcon({ kind }: PixelStageIconProps) {
+  return (
+    <span className="relative block h-9 w-9 shrink-0 sm:h-12 sm:w-12" aria-hidden="true">
+      <Image
+        src={PIXEL_STAGE_ICON_SRC[kind]}
+        alt=""
+        fill
+        unoptimized
+        sizes="48px"
+        draggable={false}
+        className="pointer-events-none select-none object-contain [image-rendering:pixelated] drop-shadow-[0_3px_3px_rgba(0,0,0,.9)]"
+      />
+    </span>
+  );
+}
+
 export default function DungeonPage() {
   const { player, loadPlayer } = useGame();
   const { language } = useLanguage();
@@ -149,6 +179,7 @@ export default function DungeonPage() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [recoveryCheckStarted, setRecoveryCheckStarted] = useState(false);
+  const [selectedEnemyIndex, setSelectedEnemyIndex] = useState(0);
 
   const loadDungeon = useCallback(async () => {
     const { data, error } = await supabase.rpc("dungeon_load_state");
@@ -248,6 +279,12 @@ export default function DungeonPage() {
     [stageIndex]
   );
   const allCleared = dungeonStatus === "completed" || cleared.length === ENEMIES.length;
+  const selectedEnemy = ENEMIES[selectedEnemyIndex] ?? ENEMIES[nextIndex];
+
+  useEffect(() => {
+    if (nextIndex < ENEMIES.length) setSelectedEnemyIndex(nextIndex);
+  }, [nextIndex]);
+
   const remainingMs = recoveryStartedAt
     ? Math.max(
         0,
@@ -396,20 +433,12 @@ export default function DungeonPage() {
       return;
     }
 
-const rawDamage =
-  Number(battle.enemy.attack) -
-  (battle.defending ? 12 : 0) +
-  Math.floor(Math.random() * 5);
-
-const damage = Math.min(65, Math.max(1, Math.floor(rawDamage)));
-
-console.log("DUNGEON DAMAGE DEBUG:", {
-  enemy: battle.enemy.name,
-  attack: battle.enemy.attack,
-  rawDamage,
-  finalDamage: damage,
-  type: typeof damage,
-});
+    const damage = Math.max(
+      1,
+      battle.enemy.attack -
+        (battle.defending ? 12 : 0) +
+        Math.floor(Math.random() * 5)
+    );
 
     setBusy(true);
     try {
@@ -851,98 +880,198 @@ console.log("DUNGEON DAMAGE DEBUG:", {
               </div>
             </div>
 
-            <div className="mt-5 rounded border border-white/10 bg-[#111923] px-4 py-5">
-              <div className="mb-3 flex items-center justify-between text-[10px] font-mono tracking-[0.2em] text-[#9eabb4]">
-                <span>{ja ? "入口" : "ENTRANCE"}</span>
-                <span>{ja ? "最深部" : "DEEPEST FLOOR"}</span>
+            <div className="mt-5 overflow-hidden border-2 border-[#65717a] bg-[#111923] shadow-[inset_0_0_0_3px_#080d13]">
+              <div className="flex items-center justify-between border-b-2 border-[#53616b] bg-[#293641] px-4 py-3">
+                <div>
+                  <div className="font-mono text-[10px] tracking-[0.22em] text-[#e7bd70]">
+                    {ja ? "地下遺跡・探索フロア" : "THE SUNKEN RUINS"}
+                  </div>
+                  <div className="mt-1 font-display text-lg text-white">
+                    {ja ? "第1地下層 — 忘却の回廊" : "B1F — THE FORGOTTEN HALLS"}
+                  </div>
+                </div>
+                <div className="border border-[#8e784e] bg-[#17212b] px-3 py-2 text-right">
+                  <div className="font-mono text-[9px] tracking-widest text-[#aeb9c0]">{ja ? "探索率" : "EXPLORED"}</div>
+                  <div className="font-mono text-sm font-bold text-[#e8c477]">{Math.round((cleared.length / ENEMIES.length) * 100)}%</div>
+                </div>
               </div>
 
-              <div className="mx-auto flex max-w-xl flex-col items-center">
+              <div className="relative isolate aspect-[3/2] overflow-hidden bg-[#0a111a] sm:aspect-[3/2]">
+                <Image
+                  src="/images/background/questforge-dungeon-map.png"
+                  alt={ja ? "地下遺跡のドット絵マップ" : "Pixel-art map of the Sunken Ruins dungeon"}
+                  fill
+                  priority
+                  unoptimized
+                  sizes="(max-width: 768px) 100vw, 900px"
+                  className="pointer-events-none select-none object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07101b]/55 via-transparent to-[#07101b]/35" />
+                <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_70px_25px_rgba(3,8,14,.65)]" />
+
+                <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border-2 border-[#8b7044] bg-[#101923]/95 px-3 py-2 shadow-[3px_3px_0_#080d13] sm:left-5 sm:top-5">
+                  <span className="grid h-7 w-7 place-items-center border border-[#b48a4e] bg-[#503b29] text-[#f6d58f]">
+                    <Skull size={15} />
+                  </span>
+                  <span>
+                    <span className="block font-mono text-[9px] font-bold tracking-[0.18em] text-[#f0cb83] sm:text-[10px]">
+                      {ja ? "探索マップ" : "EXPLORATION MAP"}
+                    </span>
+                    <span className="block font-display text-[11px] text-white sm:text-xs">
+                      {ja ? "忘却の地下遺跡" : "THE SUNKEN RUINS"}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="absolute right-3 top-3 z-30 border-2 border-[#82734f] bg-[#101923]/90 px-2 py-1 text-right shadow-[2px_2px_0_#080d13] sm:right-5 sm:top-5 sm:px-3 sm:py-2">
+                  <span className="block font-mono text-[8px] tracking-widest text-[#9eabb4] sm:text-[9px]">{ja ? "地下階層" : "DEPTH"}</span>
+                  <span className="font-mono text-xs font-bold text-[#f0cb83] sm:text-sm">B1 — B5</span>
+                </div>
+
                 {ENEMIES.map((enemy, index) => {
                   const done = cleared.includes(enemy.id);
                   const current = index === nextIndex && dungeonStatus === "active";
-                  const locked = !done && !current;
+                  const recoveryNode = index === nextIndex && dungeonStatus === "defeated";
+                  const locked = !done && !current && !recoveryNode;
+                  const selected = selectedEnemyIndex === index;
+                  // These positions sit over the five illustrated chambers in the map artwork.
+                  const positions = [
+                    { x: 17, y: 78 }, // Entrance / lower-left
+                    { x: 21, y: 22 }, // Ancient courtyard / upper-left
+                    { x: 49, y: 43 }, // Crystal grotto / center
+                    { x: 70, y: 72 }, // Knight sanctuary / lower-right
+                    { x: 82, y: 19 }, // Dragon throne / upper-right
+                  ];
+                  const position = positions[index];
+                  const markerTone = done
+                    ? "border-[#e7d18b] bg-[radial-gradient(circle_at_50%_35%,#526f48,#1b3028_78%)] text-[#f8edc5] shadow-[inset_0_0_0_2px_#718e58,inset_0_0_18px_rgba(181,212,132,.2),0_0_18px_rgba(206,190,104,.55)]"
+                    : current
+                      ? "border-[#fff0b0] bg-[radial-gradient(circle_at_50%_35%,#a96d36,#3e261b_78%)] text-[#fff1bd] shadow-[inset_0_0_0_2px_#e9b85f,inset_0_0_18px_rgba(255,211,123,.22),0_0_0_4px_rgba(255,210,114,.22),0_0_26px_rgba(255,181,72,.95)]"
+                      : recoveryNode
+                        ? "border-[#ffd0bf] bg-[radial-gradient(circle_at_50%_35%,#a64c4b,#3b2029_78%)] text-white shadow-[inset_0_0_0_2px_#e08a77,inset_0_0_18px_rgba(255,150,133,.2),0_0_22px_rgba(215,91,74,.8)]"
+                        : enemy.boss
+                          ? "border-[#ed9a77] bg-[radial-gradient(circle_at_50%_35%,#863b3b,#241722_80%)] text-[#ffe0c6] shadow-[inset_0_0_0_2px_#a64d4b,inset_0_0_18px_rgba(228,85,54,.22),0_0_24px_rgba(202,65,49,.7)]"
+                          : "border-[#879aa4] bg-[radial-gradient(circle_at_50%_35%,#435965,#17212b_80%)] text-[#bcc3bf] shadow-[inset_0_0_0_2px_#526c7c,0_4px_0_#101820,0_0_12px_rgba(15,23,35,.75)] opacity-95";
 
                   return (
-                    <div
+                    <button
                       key={enemy.id}
-                      className="flex w-full flex-col items-center"
+                      type="button"
+                      onClick={() => setSelectedEnemyIndex(index)}
+                      disabled={busy}
+                      aria-label={`${ja ? enemy.japaneseName : enemy.name}${done ? " — cleared" : current ? " — current" : recoveryNode ? " — defeated here" : " — locked"}`}
+                      aria-pressed={selected}
+                      className="group absolute z-20 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center disabled:cursor-wait"
+                      style={{ left: `${position.x}%`, top: `${position.y}%` }}
                     >
                       {current && (
-                        <div className="mb-2 flex items-center gap-2 rounded-full border border-[#d5b56f] bg-[#303d48] px-3 py-1 text-xs text-[#f0d18e]">
-                          <span className="text-lg">🧙</span>
-                          <span>{ja ? "あなたの位置" : "YOUR POSITION"}</span>
-                        </div>
+                        <span className="mb-1 animate-pulse border border-[#ffe4a3] bg-[#542e1d]/95 px-2 py-0.5 font-mono text-[8px] font-bold tracking-widest text-[#ffe6a8] shadow-[0_2px_0_#160f0a] sm:text-[9px]">
+                          {ja ? "現在地" : "YOU ARE HERE"}
+                        </span>
                       )}
-                      <button
-                        type="button"
-                        disabled={!current || busy || player.hp <= 0}
-                        onClick={() => startBattle(enemy, index)}
-                        className={`group relative flex w-full max-w-md items-center gap-4 border-2 px-4 py-3 text-left transition ${
-                          done
-                            ? "border-[#a8894c] bg-[#354239]"
-                            : current
-                              ? "border-[#e2b65f] bg-[#3b4140] shadow-[4px_4px_0_#8b692f] hover:-translate-y-0.5 hover:bg-[#4b4b3d]"
-                              : "border-[#394651] bg-[#202a34] opacity-55"
-                        }`}
-                      >
-                        <span
-                          className={`grid h-12 w-12 shrink-0 place-items-center border-2 text-xl ${
-                            done
-                              ? "border-[#d6b66f] bg-[#4d583e]"
-                              : enemy.boss
-                                ? "border-[#b75c51] bg-[#512e31]"
-                                : "border-[#667783] bg-[#303d48]"
-                          }`}
-                        >
-                          {done ? (
-                            <Check size={22} className="text-[#e8c477]" />
-                          ) : enemy.boss ? (
-                            <Crown size={22} className="text-[#e8a7a0]" />
-                          ) : (
-                            <Swords size={22} className="text-[#e1c17c]" />
-                          )}
+                      <span className={`relative grid h-12 w-12 place-items-center border-[3px] p-0 transition duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:h-16 sm:w-16 ${markerTone} ${selected ? "ring-4 ring-[#fff0bd]/90 ring-offset-2 ring-offset-[#111b25]" : ""}`}>
+                        <span className="pointer-events-none absolute inset-[3px] z-10 border border-white/20 shadow-[inset_0_0_8px_rgba(255,255,255,.08)]" />
+                        {done ? (
+                          <PixelStageIcon kind="check" />
+                        ) : recoveryNode ? (
+                          <PixelStageIcon kind="heart" />
+                        ) : enemy.boss ? (
+                          <PixelStageIcon kind="crown" />
+                        ) : current ? (
+                          <PixelStageIcon kind="sword" />
+                        ) : (
+                          <PixelStageIcon kind="lock" />
+                        )}
+                        <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center border-2 border-[#111923] bg-[#d9bd78] px-1 font-mono text-[9px] font-black text-[#241a11] shadow-[1px_1px_0_#080d13]">
+                          {String(index + 1)}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-display text-sm tracking-wide">
-                            {ja ? enemy.japaneseName : enemy.name}
-                          </span>
-                          <span className="mt-1 block text-xs text-[#aeb9c0]">
-                            {ja ? enemy.japaneseTitle : enemy.title}
-                          </span>
-                          <span className="mt-1 block font-mono text-[10px] text-[#d4b36f]">
-                            {enemy.boss ? "BOSS" : `FLOOR 0${index + 1}`}
-                          </span>
-                        </span>
-                        <span className="text-right text-xs text-[#c3cbd0]">
-                          {done ? (
-                            ja ? "撃破済み" : "CLEARED"
-                          ) : locked ? (
-                            <Lock size={16} />
-                          ) : (
-                            <span className="text-[#f0cd83]">
-                              {ja ? "挑戦する →" : "FIGHT →"}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                      {index < ENEMIES.length - 1 && (
-                        <div
-                          className={`h-7 w-1 border-x border-dashed ${
-                            cleared.includes(enemy.id)
-                              ? "border-[#d4a84e] bg-[#8d713c]"
-                              : "border-[#596672] bg-[#34404a]"
-                          }`}
-                        />
-                      )}
-                    </div>
+                      </span>
+                      <span className={`mt-1 max-w-[92px] truncate border-2 px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-wide shadow-[2px_2px_0_#080d13] sm:max-w-[112px] sm:px-2 sm:text-[9px] ${
+                        selected
+                          ? "border-[#f3d28e] bg-[#17212b]/95 text-[#ffe5a7]"
+                          : done
+                            ? "border-[#9dae81] bg-[#1f392d]/95 text-[#e8f0c9]"
+                            : enemy.boss
+                              ? "border-[#c96a5c] bg-[#341a21]/95 text-[#ffcfbd]"
+                              : "border-[#858b89] bg-[#17212b]/95 text-[#e0ded0]"
+                      }`}>
+                        {enemy.boss ? "BOSS" : `ROOM 0${index + 1}`}
+                      </span>
+                    </button>
                   );
                 })}
-                <div className="mt-4 text-center text-[10px] font-mono tracking-[0.2em] text-[#77858e]">
-                  {ja
-                    ? "ここから先は勇者のみ"
-                    : "ONLY THE BRAVE MAY PROCEED"}
+
+                <div className="absolute bottom-3 left-3 z-30 flex flex-wrap gap-2 sm:bottom-5 sm:left-5">
+                  <span className="border border-[#9b8759] bg-[#111923]/90 px-2 py-1 font-mono text-[8px] tracking-wide text-[#f3d28e] shadow-[2px_2px_0_#080d13] sm:text-[9px]">
+                    {cleared.length}/{ENEMIES.length} {ja ? "制圧済み" : "ROOMS CLEARED"}
+                  </span>
+                  <span className="hidden border border-white/20 bg-[#111923]/85 px-2 py-1 font-mono text-[8px] text-[#d6ddd9] shadow-[2px_2px_0_#080d13] sm:inline-block sm:text-[9px]">
+                    {ja ? "選択して詳細を表示" : "SELECT A ROOM FOR DETAILS"}
+                  </span>
                 </div>
+
+                <div className="pointer-events-none absolute bottom-3 right-3 z-30 border border-[#9b8759] bg-[#111923]/90 px-2 py-1 font-mono text-[9px] font-bold text-[#f3d28e] shadow-[2px_2px_0_#080d13] sm:bottom-5 sm:right-5 sm:px-3 sm:py-2 sm:text-[10px]">
+                  N ↑
+                </div>
+              </div>
+
+              <div className="grid gap-4 border-t-2 border-[#8c754b] bg-[linear-gradient(135deg,#293641,#17222c_55%,#202a32)] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                  <div className="relative grid h-[76px] w-[76px] shrink-0 place-items-center border-2 border-[#9d804d] bg-[radial-gradient(circle,#4b4c42,#18222a_72%)] shadow-[inset_0_0_0_3px_#111923,3px_3px_0_#080d13] sm:h-[92px] sm:w-[92px]">
+                    <Image
+                      src={selectedEnemy.image}
+                      alt={ja ? selectedEnemy.japaneseName : selectedEnemy.name}
+                      width={96}
+                      height={96}
+                      className="h-[68px] w-[68px] object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,.8)] sm:h-[82px] sm:w-[82px]"
+                    />
+                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 border border-[#9d804d] bg-[#111923] px-2 py-0.5 font-mono text-[8px] text-[#e9c982]">
+                      {selectedEnemy.boss ? "BOSS" : `ROOM 0${selectedEnemyIndex + 1}`}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[9px] font-bold tracking-[0.18em] text-[#e7bd70] sm:text-[10px]">
+                        {selectedEnemy.boss ? "FINAL BOSS" : `ENCOUNTER 0${selectedEnemyIndex + 1}`}
+                      </span>
+                      {cleared.includes(selectedEnemy.id) && (
+                        <span className="border border-[#8fa77a] bg-[#354b39] px-2 py-0.5 text-[8px] text-[#d9edc7]">{ja ? "撃破済み" : "CLEARED"}</span>
+                      )}
+                      {selectedEnemyIndex > nextIndex && !cleared.includes(selectedEnemy.id) && (
+                        <span className="border border-[#65717a] bg-[#303a43] px-2 py-0.5 text-[8px] text-[#b9c2c8]">{ja ? "未解放" : "LOCKED"}</span>
+                      )}
+                      {selectedEnemyIndex === nextIndex && dungeonStatus === "defeated" && (
+                        <span className="border border-[#c77d6e] bg-[#4a292e] px-2 py-0.5 text-[8px] text-[#ffc6b5]">{ja ? "再挑戦待ち" : "AWAITING RECOVERY"}</span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 truncate font-display text-lg font-bold text-white sm:text-xl">
+                      {ja ? selectedEnemy.japaneseName : selectedEnemy.name}
+                    </h3>
+                    <p className="mt-0.5 truncate text-[11px] text-[#aeb9c0] sm:text-xs">
+                      {ja ? selectedEnemy.japaneseTitle : selectedEnemy.title}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[9px] sm:gap-2 sm:text-[10px]">
+                      <span className="border border-[#8a6260] bg-[#432f33] px-2 py-1 text-[#f0b7a9]">♥ HP {selectedEnemy.hp}</span>
+                      <span className="border border-[#61758a] bg-[#273b4b] px-2 py-1 text-[#b7d5e8]">⚔ ATK {selectedEnemy.attack}</span>
+                      <span className="border border-[#927b4c] bg-[#463c2b] px-2 py-1 text-[#f1d18b]">◆ {selectedEnemy.gold} G</span>
+                    </div>
+                  </div>
+                </div>
+                {selectedEnemyIndex === nextIndex && dungeonStatus === "active" && !allCleared ? (
+                  <button
+                    type="button"
+                    onClick={() => startBattle(selectedEnemy, selectedEnemyIndex)}
+                    disabled={busy || player.hp <= 0}
+                    className="w-full border-2 border-[#f0d28c] bg-[linear-gradient(180deg,#e5b95e,#a86d2e)] px-5 py-3 font-display text-sm font-bold tracking-wide text-[#241a11] shadow-[0_4px_0_#69441f,0_7px_14px_rgba(0,0,0,.3)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-[0_2px_0_#69441f] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[170px]"
+                  >
+                    <Swords className="mr-2 inline" size={16} />
+                    {ja ? "この部屋に入る" : "ENTER ROOM"}
+                  </button>
+                ) : (
+                  <div className="border-2 border-[#53616b] bg-[#111923] px-4 py-3 text-center font-mono text-[10px] tracking-widest text-[#9eabb4] shadow-[inset_0_0_0_2px_#0a1118]">
+                    {cleared.includes(selectedEnemy.id) ? (ja ? "CLEAR" : "CLEARED") : selectedEnemyIndex === nextIndex && dungeonStatus === "defeated" ? (ja ? "回復が必要" : "RECOVERY REQUIRED") : (ja ? "封印中" : "SEALED")}
+                  </div>
+                )}
               </div>
             </div>
 
